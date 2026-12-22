@@ -40,6 +40,9 @@ object ProxyShareLinkParser {
         } catch (_: Exception) {
             throw IllegalArgumentException("Invalid proxy share link")
         }
+        if (scheme == "ss" && uri.host.isNullOrBlank()) {
+            return parseLegacyShadowsocks(raw)
+        }
         val host = uri.host?.takeIf { it.isNotBlank() }
             ?: throw IllegalArgumentException("Proxy server address is missing")
         val port = uri.port
@@ -53,10 +56,8 @@ object ProxyShareLinkParser {
     private fun parseVmess(raw: String): ParsedProfile {
         val encoded = raw.substringAfter("://", "").substringBefore('#').trim()
         require(encoded.isNotEmpty()) { "VMess configuration is empty" }
-        val normalized = encoded.replace('-', '+').replace('_', '/')
-        val padded = normalized + "=".repeat((4 - normalized.length % 4) % 4)
         val decoded = try {
-            String(Base64.getDecoder().decode(padded), StandardCharsets.UTF_8)
+            decodeBase64(encoded)
         } catch (_: IllegalArgumentException) {
             throw IllegalArgumentException("VMess link contains invalid Base64 data")
         }
@@ -78,6 +79,43 @@ object ProxyShareLinkParser {
         require(port in 1..65535) { "VMess server port is invalid" }
         val name = field("ps", "remarks", "name") ?: "VMESS — $host"
         return ParsedProfile(name, ProxyProtocol.VMESS, raw, host, port)
+    }
+
+
+    /**
+     * Supports the legacy SIP002 variant where method:password@host:port is
+     * Base64-encoded as one authority instead of encoding only user information.
+     */
+    private fun parseLegacyShadowsocks(raw: String): ParsedProfile {
+        val encoded = raw.substringAfter("://", "").substringBefore('#').trim()
+        require(encoded.isNotEmpty()) { "Shadowsocks configuration is empty" }
+        val decoded = try {
+            decodeBase64(encoded)
+        } catch (_: IllegalArgumentException) {
+            throw IllegalArgumentException("Shadowsocks link contains invalid Base64 data")
+        }
+        val decodedUri = try {
+            URI("ss://$decoded")
+        } catch (_: Exception) {
+            throw IllegalArgumentException("Invalid legacy Shadowsocks link")
+        }
+        require(!decodedUri.rawUserInfo.isNullOrBlank()) {
+            "Shadowsocks method and password are missing"
+        }
+        val host = decodedUri.host?.takeIf { it.isNotBlank() }
+            ?: throw IllegalArgumentException("Shadowsocks server address is missing")
+        val port = decodedUri.port
+        require(port in 1..65535) { "Shadowsocks server port is missing or invalid" }
+        val label = raw.substringAfter('#', "").takeIf { it.isNotBlank() }
+            ?.let(::decodeComponent)
+            ?: "SHADOWSOCKS — $host"
+        return ParsedProfile(label, ProxyProtocol.SHADOWSOCKS, raw, host, port)
+    }
+
+    private fun decodeBase64(value: String): String {
+        val normalized = value.replace('-', '+').replace('_', '/')
+        val padded = normalized + "=".repeat((4 - normalized.length % 4) % 4)
+        return String(Base64.getDecoder().decode(padded), StandardCharsets.UTF_8)
     }
 
     private fun protocolFor(scheme: String): ProxyProtocol =
