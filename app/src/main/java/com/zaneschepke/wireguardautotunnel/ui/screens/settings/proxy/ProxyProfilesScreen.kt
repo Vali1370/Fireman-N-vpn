@@ -33,6 +33,7 @@ import com.zaneschepke.wireguardautotunnel.domain.model.ProxyShareLinkParser
 import com.zaneschepke.wireguardautotunnel.domain.repository.ProxyProfileRepository
 import com.zaneschepke.wireguardautotunnel.ui.common.label.GroupLabel
 import com.zaneschepke.wireguardautotunnel.ui.common.textbox.ConfigurationTextBox
+import java.util.concurrent.CancellationException
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -83,10 +84,13 @@ fun ProxyProfilesScreen(repository: ProxyProfileRepository = koinInject()) {
                                 configuration = parsed.configuration,
                                 endpointHost = parsed.endpointHost,
                                 endpointPort = parsed.endpointPort,
+                                position = profiles.size,
                             ),
                         )
                         shareLink = ""
                         message = "Server profile saved securely"
+                    } catch (error: CancellationException) {
+                        throw error
                     } catch (error: Exception) {
                         message = error.message ?: "Could not save this profile"
                     } finally {
