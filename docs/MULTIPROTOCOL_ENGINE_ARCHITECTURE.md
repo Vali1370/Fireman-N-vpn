@@ -118,9 +118,11 @@ method signatures are not treated as a compile-time contract until then.
 
 ### Shared operation lock implementation
 
-The first code foundation is now present: `VpnEngineLock` is a singleton coroutine mutex injected into `TunnelCoordinator`. All existing WireGuard start, stop, toggle, restart, quick-start, kill-switch and exclusive-operation paths now use this shared lock instead of a private mutex. This gives a future sing-box controller the same serialization boundary through dependency injection.
+The first code foundation is now present: `VpnEngineLock` is a singleton coroutine mutex injected into `TunnelCoordinator`. All existing WireGuard start, stop, toggle, restart, quick-start, kill-switch and exclusive-operation paths now use this shared lock instead of a private mutex.
 
-This lock alone does **not** yet implement cross-engine switching. Before a sing-box start, its controller must stop and await all active WireGuard tunnels while holding this same lock; before any WireGuard start, the coordinator must stop and await sing-box. Both sides must report failures and reconcile service death. Do not start a second VPN engine merely because it acquired the mutex.
+Every WireGuard backend start converges on `startTunnelInternal`, which now calls an `ExternalVpnEngineController.stopIfRunning()` shutdown gate before requesting the WireGuard backend. A failure (including an exception from the controller) is surfaced as a tunnel error and aborts the WireGuard start. The current Koin binding is deliberately `NoOpExternalVpnEngineController` until the sing-box service exists; therefore it does not yet stop a real alternative engine. The future sing-box controller must replace this binding and await its full TUN/service shutdown. It must not reacquire `VpnEngineLock` from this callback because WireGuard invokes it while holding the lock.
+
+This is still not complete cross-engine switching. Before a sing-box start, its controller must acquire the same lock, stop and await every active WireGuard backend tunnel, and only then acquire the TUN. It must reconcile service death and fail closed on stop errors. Do not start a second VPN engine merely because it acquired the mutex.
 
 A JVM unit test covers concurrent serialization and lock release after an exception. It has been added but has not yet been executed in this environment.
 
