@@ -36,6 +36,18 @@ class ProxyShareLinkParserTest {
         assertEquals(443, parsed.endpointPort)
     }
 
+ 
+    @Test
+    fun parsesLegacyBase64ShadowsocksAuthority() {
+        val authority = "aes-128-gcm:secret@ss.example:8388"
+        val encoded = Base64.getEncoder().withoutPadding().encodeToString(authority.toByteArray())
+        val parsed = ProxyShareLinkParser.parse("ss://$encoded#Legacy%20Server")
+        assertEquals(ProxyProtocol.SHADOWSOCKS, parsed.protocol)
+        assertEquals("ss.example", parsed.endpointHost)
+        assertEquals(8388, parsed.endpointPort)
+        assertEquals("Legacy Server", parsed.name)
+    }
+
     @Test
     fun rejectsMissingPort() {
         assertThrows(IllegalArgumentException::class.java) {
