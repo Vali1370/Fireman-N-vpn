@@ -62,6 +62,7 @@ class TunnelCoordinator(
     private val appStateRepository: AppStateRepository,
     private val strictSplitDefaults: StrictSplitDefaults,
     private val vpnEngineLock: VpnEngineLock,
+    private val externalVpnEngine: ExternalVpnEngineController,
     scope: CoroutineScope,
 ) {
 
@@ -281,6 +282,16 @@ class TunnelCoordinator(
         tunnelConfig: TunnelConfig,
         source: TunnelActionSource,
     ) {
+        // Every WireGuard start path converges here. Never request the WireGuard backend while
+        // another VPN engine still owns Android's single VPN slot.
+        val externalStopResult =
+            runCatching { externalVpnEngine.stopIfRunning() }
+                .getOrElse { Result.failure(it) }
+        externalStopResult.exceptionOrNull()?.let {
+            log.e(it) { "Could not stop the alternative VPN engine before WireGuard startup" }
+            _errors.emit(TunnelErrorEvent.from(it, tunnelConfig.id))
+            return
+        }
 
         val snapshot = getSnapshot()
         var settings = snapshot.general
