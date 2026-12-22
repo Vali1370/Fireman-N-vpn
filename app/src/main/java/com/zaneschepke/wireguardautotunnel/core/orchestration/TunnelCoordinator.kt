@@ -31,6 +31,7 @@ import com.zaneschepke.wireguardautotunnel.domain.sideeffect.GlobalSideEffect
 import com.zaneschepke.wireguardautotunnel.service.ServiceManager
 import com.zaneschepke.wireguardautotunnel.util.StringValue
 import com.zaneschepke.wireguardautotunnel.util.extensions.toTunnelDnsConfigOrNull
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -285,8 +286,13 @@ class TunnelCoordinator(
         // Every WireGuard start path converges here. Never request the WireGuard backend while
         // another VPN engine still owns Android's single VPN slot.
         val externalStopResult =
-            runCatching { externalVpnEngine.stopIfRunning() }
-                .getOrElse { Result.failure(it) }
+            try {
+                externalVpnEngine.stopIfRunning()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Throwable) {
+                Result.failure(failure)
+            }
         externalStopResult.exceptionOrNull()?.let {
             log.e(it) { "Could not stop the alternative VPN engine before WireGuard startup" }
             _errors.emit(TunnelErrorEvent.from(it, tunnelConfig.id))
