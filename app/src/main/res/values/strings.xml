@@ -907,6 +907,12 @@
     <string name="proxy_profiles_description">Import and manage VLESS, VMess, Shadowsocks, Trojan, Hysteria2, TUIC, SOCKS5 and HTTP(S) profiles.</string>
     <string name="proxy_share_link">Proxy share link</string>
     <string name="proxy_share_link_hint">Paste a vless://, vmess:// or other supported link</string>
+    <string name="paste_proxy_clipboard">Paste clipboard</string>
+    <string name="import_proxy_file">Import file</string>
+    <string name="proxy_clipboard_empty">Clipboard is empty</string>
+    <string name="proxy_clipboard_loaded">Proxy link loaded from clipboard</string>
+    <string name="proxy_file_loaded">Proxy link loaded from file</string>
+    <string name="proxy_file_import_failed">Could not import this file</string>
     <string name="add_proxy_profile">Add server</string>
     <string name="saved_proxy_profiles">Saved servers</string>
     <string name="no_proxy_profiles">No proxy servers have been added yet.</string>
