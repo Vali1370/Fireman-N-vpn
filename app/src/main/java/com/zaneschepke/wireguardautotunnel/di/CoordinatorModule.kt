@@ -3,6 +3,8 @@ package com.zaneschepke.wireguardautotunnel.di
 import com.zaneschepke.wireguardautotunnel.core.orchestration.AppBoostrapCoordinator
 import com.zaneschepke.wireguardautotunnel.core.orchestration.AutoTunnelCoordinator
 import com.zaneschepke.wireguardautotunnel.core.orchestration.DnsSettingsCoordinator
+import com.zaneschepke.wireguardautotunnel.core.orchestration.ExternalVpnEngineController
+import com.zaneschepke.wireguardautotunnel.core.orchestration.NoOpExternalVpnEngineController
 import com.zaneschepke.wireguardautotunnel.core.orchestration.FileExportCoordinator
 import com.zaneschepke.wireguardautotunnel.core.orchestration.NotificationActionCoordinator
 import com.zaneschepke.wireguardautotunnel.core.orchestration.ShortcutCoordinator
@@ -23,8 +25,10 @@ val coordinatorModule = module {
     singleOf(::AutoTunnelCoordinator)
     singleOf(::DnsSettingsCoordinator)
     singleOf(::VpnEngineLock)
+    single<ExternalVpnEngineController> { NoOpExternalVpnEngineController }
     single {
         TunnelCoordinator(
+            get(),
             get(),
             get(),
             get(),
