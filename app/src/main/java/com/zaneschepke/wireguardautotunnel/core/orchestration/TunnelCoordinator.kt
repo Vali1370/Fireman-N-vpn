@@ -44,7 +44,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
@@ -63,6 +62,7 @@ class TunnelCoordinator(
     lockdownModeRepository: LockdownSettingsRepository,
     private val appStateRepository: AppStateRepository,
     private val strictSplitDefaults: StrictSplitDefaults,
+    private val vpnEngineLock: VpnEngineLock,
     scope: CoroutineScope,
 ) {
 
@@ -197,7 +197,6 @@ class TunnelCoordinator(
         return runtimeSettingsSnapshotState.filterNotNull().first()
     }
 
-    private val tunnelMutex = Mutex()
     private val _errors = MutableSharedFlow<TunnelErrorEvent>()
     val errors = _errors.asSharedFlow()
 
@@ -208,7 +207,7 @@ class TunnelCoordinator(
     suspend fun startTunnel(
         config: TunnelConfig,
         source: TunnelActionSource = TunnelActionSource.USER,
-    ) = tunnelMutex.withLock {
+    ) = vpnEngineLock.withLock {
         // wait for app to be bootstrapped
         bootstrapCoordinator.isReady.first { it }
 
@@ -223,7 +222,7 @@ class TunnelCoordinator(
      * For system start triggers. Boot and Always-on can both fire for the same start, and a start
      * on an active tunnel would restart it, so this keeps whatever is already active or starting.
      */
-    suspend fun startTunnelIfIdle(config: TunnelConfig) = tunnelMutex.withLock {
+    suspend fun startTunnelIfIdle(config: TunnelConfig) = vpnEngineLock.withLock {
         bootstrapCoordinator.isReady.first { it }
 
         if (backendStatus.value.activeTunnels.isNotEmpty()) {
@@ -246,14 +245,14 @@ class TunnelCoordinator(
     }
 
     suspend fun stopTunnel(id: Int, source: TunnelActionSource = TunnelActionSource.USER) =
-        tunnelMutex.withLock {
+        vpnEngineLock.withLock {
             if (source == TunnelActionSource.USER) {
                 markUserOverride()
             }
             stopTunnelInternal(id, source)
         }
 
-    /** Start/stop without taking [tunnelMutex], only reachable through [exclusively]. */
+    /** Start/stop without taking [vpnEngineLock], only reachable through [exclusively]. */
     inner class Exclusive internal constructor() {
         suspend fun start(config: TunnelConfig, source: TunnelActionSource) =
             startExclusive(config, source)
@@ -267,12 +266,12 @@ class TunnelCoordinator(
      * Runs [block] holding the lock every start/stop holds, so a caller can decide and act without
      * anything changing in between.
      */
-    suspend fun <T> exclusively(block: suspend (Exclusive) -> T): T = tunnelMutex.withLock {
+    suspend fun <T> exclusively(block: suspend (Exclusive) -> T): T = vpnEngineLock.withLock {
         block(exclusive)
     }
 
     suspend fun stopActiveTunnels(source: TunnelActionSource = TunnelActionSource.USER) =
-        tunnelMutex.withLock {
+        vpnEngineLock.withLock {
             if (source == TunnelActionSource.USER) {
                 markUserOverride()
             }
@@ -413,7 +412,7 @@ class TunnelCoordinator(
             .getOrNull()
     }
 
-    suspend fun restartActiveTunnels() = tunnelMutex.withLock {
+    suspend fun restartActiveTunnels() = vpnEngineLock.withLock {
         val configs =
             backendStatus.value.activeTunnels.keys.mapNotNull { tunnelRepository.getById(it) }
         if (configs.isEmpty()) return@withLock
@@ -428,7 +427,7 @@ class TunnelCoordinator(
     // Not cancellable so leaving the screen mid rebuild can't leave the kill switch half applied
     suspend fun applyKillSwitch(settings: LockdownSettings): Result<Unit> =
         withContext(NonCancellable) {
-            tunnelMutex.withLock {
+            vpnEngineLock.withLock {
                 tunnelProvider.applyKillSwitch(settings).onFailure {
                     log.e(it) { "Failed to apply the kill switch settings" }
                 }
@@ -438,7 +437,7 @@ class TunnelCoordinator(
     suspend fun toggleTunnel(
         tunnelConfig: TunnelConfig,
         source: TunnelActionSource = TunnelActionSource.USER,
-    ) = tunnelMutex.withLock {
+    ) = vpnEngineLock.withLock {
         if (source == TunnelActionSource.USER) {
             markUserOverride()
         }
@@ -454,7 +453,7 @@ class TunnelCoordinator(
 
     // for quick settings tile
     suspend fun toggleActiveTunnels(source: TunnelActionSource = TunnelActionSource.USER) =
-        tunnelMutex.withLock {
+        vpnEngineLock.withLock {
             // A cold start from the tile has no status yet and would start instead of stop
             bootstrapCoordinator.isReady.first { it }
             if (source == TunnelActionSource.USER) {
@@ -475,7 +474,7 @@ class TunnelCoordinator(
         }
 
     suspend fun quickStart(source: TunnelActionSource = TunnelActionSource.USER) =
-        tunnelMutex.withLock {
+        vpnEngineLock.withLock {
             bootstrapCoordinator.isReady.first { it }
             if (tunnelProvider.backendStatus.value.activeTunnels.isNotEmpty()) return@withLock
             if (source == TunnelActionSource.USER) {
