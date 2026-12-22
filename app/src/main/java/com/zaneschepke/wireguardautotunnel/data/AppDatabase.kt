@@ -16,6 +16,7 @@ import com.zaneschepke.wireguardautotunnel.data.dao.IntegrationSettingsDao
 import com.zaneschepke.wireguardautotunnel.data.dao.LockdownSettingsDao
 import com.zaneschepke.wireguardautotunnel.data.dao.MonitoringSettingsDao
 import com.zaneschepke.wireguardautotunnel.data.dao.NotificationSettingsDao
+import com.zaneschepke.wireguardautotunnel.data.dao.ProxyProfileDao
 import com.zaneschepke.wireguardautotunnel.data.dao.ProxySettingsDao
 import com.zaneschepke.wireguardautotunnel.data.dao.SecuritySettingsDao
 import com.zaneschepke.wireguardautotunnel.data.dao.TunnelConfigDao
@@ -28,6 +29,7 @@ import com.zaneschepke.wireguardautotunnel.data.entity.IntegrationSettings
 import com.zaneschepke.wireguardautotunnel.data.entity.LockdownSettings
 import com.zaneschepke.wireguardautotunnel.data.entity.MonitoringSettings
 import com.zaneschepke.wireguardautotunnel.data.entity.NotificationSettings
+import com.zaneschepke.wireguardautotunnel.data.entity.ProxyProfileEntity
 import com.zaneschepke.wireguardautotunnel.data.entity.ProxySettings
 import com.zaneschepke.wireguardautotunnel.data.entity.SecuritySettings
 import com.zaneschepke.wireguardautotunnel.data.entity.TunnelConfig
@@ -39,6 +41,7 @@ import com.zaneschepke.wireguardautotunnel.data.entity.TunnelGroup
             TunnelConfig::class,
             TunnelGroup::class,
             ProxySettings::class,
+            ProxyProfileEntity::class,
             GeneralSettings::class,
             AutoTunnelSettings::class,
             MonitoringSettings::class,
@@ -49,7 +52,7 @@ import com.zaneschepke.wireguardautotunnel.data.entity.TunnelGroup
             SecuritySettings::class,
             IntegrationSettings::class,
         ],
-    version = 50,
+    version = 51,
     autoMigrations =
         [
             AutoMigration(from = 1, to = 2),
@@ -106,6 +109,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun tunnelGroupDao(): TunnelGroupDao
 
     abstract fun proxySettingsDoa(): ProxySettingsDao
+
+    abstract fun proxyProfileDao(): ProxyProfileDao
 
     abstract fun generalSettingsDao(): GeneralSettingsDao
 
