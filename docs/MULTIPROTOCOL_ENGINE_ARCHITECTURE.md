@@ -10,7 +10,8 @@ Add user-imported proxy profiles to Fireman VPN while retaining the existing Wir
 
 - The app currently depends on the WG Tunnel backend and parser.
 - The current `ProxySettings` model configures local SOCKS5 and HTTP listeners (and optional SOCKS4 allowance). These are not the same thing as remote proxy-server profiles.
-- The existing tunnel coordinator serializes WireGuard tunnel actions. The new engine must not bypass that lifecycle or create a second active Android VPN tunnel.
+- The existing `TunnelProvider` exposes start/stop/update operations and the `TunnelCoordinator` serializes WireGuard actions with a mutex and an `exclusively { ... }` entry point. The new engine must coordinate through this same arbitration boundary rather than bypassing it or creating a second active Android VPN tunnel.
+- The app manifest does not declare a separate sing-box VPN service today; the existing VPN backend is supplied through the WG Tunnel backend dependencies. Adding libbox therefore requires an explicit service/DI integration, not just a dependency declaration.
 - The app targets Android API 37 and has minSdk 26. The selected libbox Android distribution currently documents minSdk 24 and ARM/x86 ABIs; actual variant compatibility still requires a Gradle build and device testing.
 
 ## Proposed architecture
@@ -22,7 +23,7 @@ Introduce a single connection-engine boundary, with one active engine at a time:
 - `SingBoxEngine`: adapter around the supported sing-box Android libbox API. It must own the one active TUN session only after the current engine has stopped.
 - `ConnectionCoordinator`: serializes engine switches, requests Android VPN consent where required, handles foreground-service lifecycle, and prevents simultaneous TUN ownership.
 
-The first implementation milestone should be a compile-tested libbox integration behind an inactive feature boundary. UI and profile import should follow only after service lifecycle and shutdown/recovery behavior are understood.
+The first implementation milestone should be a compile-tested libbox adapter and service behind an inactive feature boundary, with a connection arbiter that cooperates with the existing `TunnelCoordinator.exclusively` lock. The service must implement libbox's `PlatformInterface`, own and close its `CommandServer`/TUN descriptor cleanly, and handle start/stop races on a serialized executor. UI and profile import should follow only after service lifecycle and shutdown/recovery behavior are understood.
 
 ## Profile model and import
 
@@ -65,7 +66,7 @@ Support is not considered complete until a profile can be parsed, validated, sta
 
 - The existing upstream WG Tunnel-derived source includes MIT-licensed code and copyright notices. Those notices must remain intact; this branch does not purport to relicense the original authors' code.
 - The proposed sing-box/libbox integration is GPL-3.0-or-later. Before distributing a combined app, publish the corresponding complete source and GPL notices as required by the applicable license. Keep third-party license texts and attribution in the repository.
-- Do not copy Pingwin source files into Fireman VPN without a separate file-by-file license and attribution review. Pingwin may be used as an implementation reference; the intended runtime dependency is the libbox Android distribution.
+- Do not copy Pingwin source files into Fireman VPN without a separate file-by-file license and attribution review. Pingwin is GPL-3.0 and its service is a useful reference for the libbox `PlatformInterface` / `CommandServer` lifecycle, but the intended runtime dependency is the separately distributed libbox Android artifact. Its bundled legacy AAR provenance is tied to sing-box 1.13.12; do not reuse that binary as if it were the current 1.14.10 release.
 - Pin an exact libbox version and verify its checksum/provenance and transitive notices. Do not silently track an unpinned latest release.
 
 This document is an engineering plan, not legal advice. The release license and notices must be reviewed before publishing binaries.
