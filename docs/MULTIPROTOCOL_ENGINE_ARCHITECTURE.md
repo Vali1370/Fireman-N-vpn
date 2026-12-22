@@ -1,0 +1,71 @@
+# Fireman VPN: Multiprotocol Engine Architecture
+
+Status: design baseline; no proxy engine or connection behavior has been changed yet.
+
+## Goal
+
+Add user-imported proxy profiles to Fireman VPN while retaining the existing WireGuard/AmneziaWG engine. A profile must represent a real endpoint and credentials supplied by the user or their provider. The app does not ship free proxy endpoints, fabricate server locations, or promise that a profile works before it has been tested.
+
+## Existing application findings
+
+- The app currently depends on the WG Tunnel backend and parser.
+- The current `ProxySettings` model configures local SOCKS5 and HTTP listeners (and optional SOCKS4 allowance). These are not the same thing as remote proxy-server profiles.
+- The existing tunnel coordinator serializes WireGuard tunnel actions. The new engine must not bypass that lifecycle or create a second active Android VPN tunnel.
+- The app targets Android API 37 and has minSdk 26. The selected libbox Android distribution currently documents minSdk 24 and ARM/x86 ABIs; actual variant compatibility still requires a Gradle build and device testing.
+
+## Proposed architecture
+
+Introduce a single connection-engine boundary, with one active engine at a time:
+
+- `ConnectionEngine`: start, stop, observe state, and expose real traffic counters.
+- `WireGuardEngine`: adapter around the existing WG Tunnel orchestration. Existing WireGuard/AmneziaWG behavior must remain available.
+- `SingBoxEngine`: adapter around the supported sing-box Android libbox API. It must own the one active TUN session only after the current engine has stopped.
+- `ConnectionCoordinator`: serializes engine switches, requests Android VPN consent where required, handles foreground-service lifecycle, and prevents simultaneous TUN ownership.
+
+The first implementation milestone should be a compile-tested libbox integration behind an inactive feature boundary. UI and profile import should follow only after service lifecycle and shutdown/recovery behavior are understood.
+
+## Profile model and import
+
+A profile should have a stable ID, display name, detected protocol, endpoint metadata, creation/update timestamps, and a validated sing-box configuration representation. Credentials and private keys must not be written to logs. Persist secrets using Android Keystore-backed encryption; never hardcode credentials or upload them to a third party.
+
+Planned import sources:
+
+- pasted share URI / clipboard;
+- QR code;
+- user-selected configuration file;
+- manual entry for supported endpoint types.
+
+The parser must reject malformed or unsupported input with a useful error. It must not infer a country from an IP address unless a trustworthy lookup is deliberately added and disclosed. Country labels should otherwise come from the user's profile metadata.
+
+## Protocol scope
+
+Initial target protocol families:
+
+- VLESS (including REALITY where supported by the selected sing-box version);
+- VMess;
+- Shadowsocks;
+- Trojan;
+- Hysteria2;
+- TUIC;
+- SOCKS5;
+- HTTP and HTTPS proxy outbound.
+
+Support is not considered complete until a profile can be parsed, validated, started, stopped, and tested against a real endpoint on supported Android devices. Protocol availability depends on the pinned sing-box release and its configuration schema.
+
+## Statistics and safety
+
+- Display RX/TX byte counters and calculate rates from successive real counter samples and monotonic elapsed time.
+- Do not display fabricated speed, traffic, latency, or connection status.
+- Redact UUIDs, passwords, private keys, tokens, and full share links from logs and crash reports.
+- Stop the active engine before switching engines or profiles.
+- Preserve Android's VPN consent flow and provide a clear disconnected/error state if startup fails.
+- DNS routing, IPv6 behavior, kill-switch semantics, and leak protection must be tested separately for each engine. Do not claim parity with WireGuard until verified.
+
+## Dependency and licensing notes
+
+- The existing upstream WG Tunnel-derived source includes MIT-licensed code and copyright notices. Those notices must remain intact; this branch does not purport to relicense the original authors' code.
+- The proposed sing-box/libbox integration is GPL-3.0-or-later. Before distributing a combined app, publish the corresponding complete source and GPL notices as required by the applicable license. Keep third-party license texts and attribution in the repository.
+- Do not copy Pingwin source files into Fireman VPN without a separate file-by-file license and attribution review. Pingwin may be used as an implementation reference; the intended runtime dependency is the libbox Android distribution.
+- Pin an exact libbox version and verify its checksum/provenance and transitive notices. Do not silently track an unpinned latest release.
+
+This document is an engineering plan, not legal advice. The release license and notices must be reviewed before publishing binaries.
