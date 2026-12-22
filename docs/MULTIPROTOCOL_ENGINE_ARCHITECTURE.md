@@ -190,3 +190,24 @@ unit tests, independent of libbox imports. In parallel, obtain a verifiable
 libbox 1.14.10 AAR/source release and inspect the generated API. Only after
 both gates pass should the app add the native dependency, foreground VPN
 service, manifest declaration, and Koin bindings.
+
+
+## Proxy profile import and management UI milestone
+
+A first Compose screen is now available from the existing proxy settings page.
+It observes the Room-backed profile repository, accepts a pasted share link,
+parses it with `ProxyShareLinkParser`, and saves the original configuration
+through the repository's AES-GCM/Android Keystore encryption path. The list
+shows only the profile label, protocol, host, and port; it does not render
+credentials or the raw share URI. Profiles can be deleted from this screen.
+
+The new route is protected by the existing `SecureRoute` mechanism and is
+registered in the main Navigation 3 entry provider. The existing local SOCKS5
+and HTTP listener configuration remains separate from remote proxy profiles.
+
+This milestone does not yet include QR scanning, file/clipboard import,
+editing/renaming, subscription refresh, profile activation, or a connected
+engine. The screen intentionally does not display a Connect button: saving a
+share link is not evidence that the protocol can connect. A future UI should
+only expose connection controls once the sing-box engine and shared VPN
+arbitration have been implemented and tested.
