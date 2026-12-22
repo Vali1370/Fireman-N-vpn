@@ -36,10 +36,19 @@ class AndroidKeystoreProxyProfileCrypto : ProxyProfileCrypto {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(
             Cipher.DECRYPT_MODE,
-            getOrCreateKey(),
+            getExistingKey(),
             GCMParameterSpec(TAG_LENGTH_BITS, Base64.decode(encrypted.iv, Base64.NO_WRAP)),
         )
-        String(Base64.decode(encrypted.ciphertext, Base64.NO_WRAP).let(cipher::doFinal), Charsets.UTF_8)
+        val plaintext = cipher.doFinal(Base64.decode(encrypted.ciphertext, Base64.NO_WRAP))
+        String(plaintext, Charsets.UTF_8)
+    }
+
+    private fun getExistingKey(): SecretKey {
+        val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
+        return keyStore.getKey(KEY_ALIAS, null) as? SecretKey
+            ?: throw IllegalStateException(
+                "The proxy profile encryption key is unavailable; encrypted profiles cannot be restored from database-only backups.",
+            )
     }
 
     private fun getOrCreateKey(): SecretKey {
