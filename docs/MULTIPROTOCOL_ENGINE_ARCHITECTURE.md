@@ -36,7 +36,7 @@ The first persistence layer is now present on the feature branch:
 - Database version 51 is introduced with an explicit 50-to-51 migration.
 - An Android instrumentation test checks encryption/decryption round-trip and confirms the stored ciphertext is not the original share link.
 
-This is persistence plumbing only. It does not yet parse share links, validate sing-box JSON, import QR codes/files, start a proxy, or prove that any protocol works. Android Keystore behavior and the Room migration still require an emulator/device run; the generated Room schema for version 51 must be refreshed by a real Gradle build before this milestone is considered validated. Keystore key loss (for example after clearing app data or reinstalling without preserved key material) makes encrypted profile payloads unrecoverable; backup/restore behavior must be designed explicitly rather than backing up ciphertext alone.
+This is persistence plumbing only. It does not yet parse share links, validate sing-box JSON, import QR codes/files, start a proxy, or prove that any protocol works. Android Keystore behavior and the Room migration still require an emulator/device run; the generated Room schema for version 51 must be refreshed by a real Gradle build before this milestone is considered validated. Keystore key loss (for example after clearing app data or reinstalling without preserved key material) makes encrypted profile payloads unrecoverable. Decryption now fails explicitly if the key is missing rather than silently generating a replacement key. Backup/restore behavior must be designed explicitly rather than backing up ciphertext alone.
 
 ## Profile model and import
 
