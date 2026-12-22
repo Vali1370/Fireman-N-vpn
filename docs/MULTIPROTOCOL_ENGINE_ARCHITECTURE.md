@@ -70,3 +70,84 @@ Support is not considered complete until a profile can be parsed, validated, sta
 - The inspected libbox-android upstream README identifies release 1.14.10 (sing-box v1.14.10), minSdk 24, and ABIs arm64-v8a, armeabi-v7a, x86_64, and x86; its build pipeline says the JitPack-hosted AAR and sources JAR are fetched from the matching GitHub Release and SHA-256 checked. This is upstream documentation, not a verification of the artifact resolved by this app. Before adding the dependency, record the release/tag, AAR and source checksum, and all transitive license notices, then confirm the resolved artifact and ABI packaging in an actual Gradle build. Do not silently track an unpinned latest release.
 
 This document is an engineering plan, not legal advice. The release license and notices must be reviewed before publishing binaries.
+
+## Integration spike findings (2026-12-22)
+
+### Current dependency distribution gate
+
+The current `singbox-libbox/libbox-android` README documents the coordinate
+`com.github.singbox-libbox:libbox-android:1.14.10` and says its large AAR is
+downloaded from a matching GitHub Release with SHA-256 verification during
+JitPack builds. However, the corresponding GitHub Releases API lookup for
+`singbox-libbox/libbox-android` tag `1.14.10` returned HTTP 404 during this
+spike. Therefore the README's coordinate is not yet independently verifiable
+as a published artifact. Do not add this dependency to the app or allow it in
+Licensee until the exact AAR and source artifact can be fetched, checksummed,
+and resolved in Gradle. Do not silently fall back to the deprecated archived
+`singbox-android/libbox` distribution.
+
+The application already has JitPack configured in dependency resolution, so
+no repository change is needed once a verified artifact is available. The app
+currently packages `armeabi-v7a` and `arm64-v8a` APK splits; these cover the
+project's stated physical Android targets, but x86 emulator support would
+require revisiting the ABI split configuration.
+
+### Android service API shape verified against the official Android client
+
+The official `SagerNet/sing-box-for-android` implementation provides a
+reference for the libbox lifecycle (reference only; no source files are copied):
+
+1. Initialize libbox platform paths/environment before starting the service.
+2. Create a `CommandServer` using `newCommandServer(handler, platformInterface)`.
+3. Start the command server and retain it for the lifetime of the engine.
+4. Start or reload the sing-box service with a validated JSON configuration and
+   `OverrideOptions`.
+5. Implement `PlatformInterface`, including Android network/interface
+   callbacks and the VPN-specific `openTun(TunOptions)` bridge.
+6. Keep the `ParcelFileDescriptor` for the TUN interface owned by the VPN
+   service; close it on every stop, startup failure, reload failure, and
+   destruction path.
+7. On shutdown, call the core service-close operation, close the command
+   server with its close method, unregister callbacks/receivers, and stop the
+   foreground service.
+
+The official implementation uses a foreground Android VPN service and
+serializes lifecycle work. Its API usage must be rechecked against the exact
+generated classes shipped in the pinned AAR before implementation; names and
+method signatures are not treated as a compile-time contract until then.
+
+### Fireman-specific arbitration requirements
+
+The existing `TunnelCoordinator` mutex serializes only operations that pass
+through that coordinator. Its current `startExclusive` checks only
+`TunnelProvider.backendStatus`; it cannot see a sing-box session. Therefore
+injecting a second coordinator that merely calls `TunnelCoordinator.exclusively`
+is not sufficient: a later WireGuard start, boot/Always-on trigger, or auto
+tunnel action could otherwise start while sing-box owns Android's VPN slot.
+
+Before either engine is enabled, introduce one shared engine-state/arbitration
+boundary used by every WireGuard entry point and every sing-box entry point:
+- serialize all start/stop/switch requests with one mutex;
+- when starting WireGuard, stop and await sing-box shutdown before requesting
+  the WireGuard backend;
+- when starting sing-box, stop all active WireGuard tunnel IDs and await their
+  backend shutdown before acquiring the VPN TUN;
+- publish a single authoritative active-engine state and reconcile it with
+  Android service death/restart;
+- keep the existing WireGuard kill-switch and auto-tunnel behavior explicit
+  during engine switches; never assume the old engine's lockdown rules protect
+  the new engine;
+- reject or queue concurrent start requests rather than racing TUN ownership.
+
+A successful switch is not just a successful `startService` call: the new
+engine must report that its TUN and core service are active. A failed switch
+must leave both engines stopped and surface a useful error rather than
+claiming connected.
+
+### Next implementation gate
+
+The next code change should be a testable, engine-agnostic arbiter and its
+unit tests, independent of libbox imports. In parallel, obtain a verifiable
+libbox 1.14.10 AAR/source release and inspect the generated API. Only after
+both gates pass should the app add the native dependency, foreground VPN
+service, manifest declaration, and Koin bindings.
