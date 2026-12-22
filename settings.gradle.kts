@@ -19,7 +19,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "WG Tunnel"
+rootProject.name = "Fireman VPN"
 
 // Local dev
 // includeBuild("../core") {
