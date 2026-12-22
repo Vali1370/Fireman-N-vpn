@@ -903,4 +903,13 @@
     <string name="widget_connect">Connect</string>
     <string name="widget_disconnect">Disconnect</string>
     <string name="widget_description">Connect and disconnect tunnels from your home screen</string>
+    <string name="proxy_profiles">Remote proxy servers</string>
+    <string name="proxy_profiles_description">Import and manage VLESS, VMess, Shadowsocks, Trojan, Hysteria2, TUIC, SOCKS5 and HTTP(S) profiles.</string>
+    <string name="proxy_share_link">Proxy share link</string>
+    <string name="proxy_share_link_hint">Paste a vless://, vmess:// or other supported link</string>
+    <string name="add_proxy_profile">Add server</string>
+    <string name="saved_proxy_profiles">Saved servers</string>
+    <string name="no_proxy_profiles">No proxy servers have been added yet.</string>
+    <string name="delete_proxy_profile">Delete server profile</string>
+    <string name="proxy_profiles_security_note">Share links are stored encrypted on this device. Saving a profile does not connect to it yet; protocol engine integration is still in development.</string>
 </resources>
