@@ -75,15 +75,31 @@ This document is an engineering plan, not legal advice. The release license and 
 
 ### Current dependency distribution gate
 
-The current `singbox-libbox/libbox-android` README documents the coordinate
-`com.github.singbox-libbox:libbox-android:1.14.10` and says its large AAR is
-downloaded from a matching GitHub Release with SHA-256 verification during
-JitPack builds. However, the corresponding GitHub Releases API lookup for
-`singbox-libbox/libbox-android` tag `1.14.10` returned HTTP 404 during this
-spike. Therefore the README's coordinate is not yet independently verifiable
-as a published artifact. Do not add this dependency to the app or allow it in
-Licensee until the exact AAR and source artifact can be fetched, checksummed,
-and resolved in Gradle. Do not silently fall back to the deprecated archived
+The release lookup blocker is now cleared. GitHub's Releases API
+returns the official `singbox-libbox/libbox-android` release `1.14.10`
+(release ID `490168464`, published 2026-12-20, tag commit
+`077f6c507f2d76aad363a024a8947f4289a1e605`). The release metadata reports
+both required assets as uploaded:
+
+- `libbox.aar`: 120,030,612 bytes; SHA-256
+  `f5cc11c29327651560d78cb1d70d46625d9da042c72099148e97b1215eca0fa7`.
+- `libbox-sources.jar`: 132,309 bytes; SHA-256
+  `c9ac69de6c830756627ca5781c150d8b494fc621067bbfe982592e01b82f0906`.
+
+The same checksums appear in the release notes and in the tagged
+`build.gradle`; that build script downloads the two assets from the matching
+release and verifies SHA-256 before publishing. The release identifies the
+core as `SagerNet/sing-box v1.14.10` at commit
+`b6687472371b340a3eb800beeba34d899c5df659`. The documented JitPack
+coordinate is `com.github.singbox-libbox:libbox-android:1.14.10`, with
+`arm64-v8a`, `armeabi-v7a`, `x86_64`, and `x86` ABIs and minSdk 24.
+
+This verifies the existence of the release and its published asset digests
+from GitHub metadata; the binary itself has not yet been downloaded and
+independently hashed in this environment, and the dependency has not yet been
+resolved by Fireman VPN's Gradle build. Keep the dependency out of the app
+until a Gradle resolution/build confirms the exact artifact and ABI packaging.
+Do not silently fall back to the deprecated archived
 `singbox-android/libbox` distribution.
 
 The application already has JitPack configured in dependency resolution, so
