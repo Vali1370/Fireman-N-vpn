@@ -116,7 +116,15 @@ serializes lifecycle work. Its API usage must be rechecked against the exact
 generated classes shipped in the pinned AAR before implementation; names and
 method signatures are not treated as a compile-time contract until then.
 
-### Fireman-specific arbitration requirements
+### Shared operation lock implementation
+
+The first code foundation is now present: `VpnEngineLock` is a singleton coroutine mutex injected into `TunnelCoordinator`. All existing WireGuard start, stop, toggle, restart, quick-start, kill-switch and exclusive-operation paths now use this shared lock instead of a private mutex. This gives a future sing-box controller the same serialization boundary through dependency injection.
+
+This lock alone does **not** yet implement cross-engine switching. Before a sing-box start, its controller must stop and await all active WireGuard tunnels while holding this same lock; before any WireGuard start, the coordinator must stop and await sing-box. Both sides must report failures and reconcile service death. Do not start a second VPN engine merely because it acquired the mutex.
+
+A JVM unit test covers concurrent serialization and lock release after an exception. It has been added but has not yet been executed in this environment.
+
+## Fireman-specific arbitration requirements
 
 The existing `TunnelCoordinator` mutex serializes only operations that pass
 through that coordinator. Its current `startExclusive` checks only
