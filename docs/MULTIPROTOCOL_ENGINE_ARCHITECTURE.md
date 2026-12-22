@@ -25,6 +25,19 @@ Introduce a single connection-engine boundary, with one active engine at a time:
 
 The first implementation milestone should be a compile-tested libbox adapter and service behind an inactive feature boundary, with a connection arbiter that cooperates with the existing `TunnelCoordinator.exclusively` lock. The service must implement libbox's `PlatformInterface`, own and close its `CommandServer`/TUN descriptor cleanly, and handle start/stop races on a serialized executor. UI and profile import should follow only after service lifecycle and shutdown/recovery behavior are understood.
 
+## Proxy profile persistence milestone
+
+The first persistence layer is now present on the feature branch:
+
+- `ProxyProfile` / `ProxyProtocol` define the domain model and the intended protocol families.
+- `proxy_profile` is a separate Room table; the existing local SOCKS5/HTTP listener settings remain untouched.
+- `ProxyProfileRepository` supports observation, lookup, save, delete, enable/disable, and ordering.
+- The full imported configuration is encrypted before it reaches Room using AES-256-GCM and a non-exportable Android Keystore key. Only Base64 ciphertext and the per-record IV are persisted. Profile name, protocol, endpoint host/port, optional country label, timestamps, order, and enabled state remain searchable metadata.
+- Database version 51 is introduced with an explicit 50-to-51 migration.
+- An Android instrumentation test checks encryption/decryption round-trip and confirms the stored ciphertext is not the original share link.
+
+This is persistence plumbing only. It does not yet parse share links, validate sing-box JSON, import QR codes/files, start a proxy, or prove that any protocol works. Android Keystore behavior and the Room migration still require an emulator/device run; the generated Room schema for version 51 must be refreshed by a real Gradle build before this milestone is considered validated. Keystore key loss (for example after clearing app data or reinstalling without preserved key material) makes encrypted profile payloads unrecoverable; backup/restore behavior must be designed explicitly rather than backing up ciphertext alone.
+
 ## Profile model and import
 
 A profile should have a stable ID, display name, detected protocol, endpoint metadata, creation/update timestamps, and a validated sing-box configuration representation. Credentials and private keys must not be written to logs. Persist secrets using Android Keystore-backed encryption; never hardcode credentials or upload them to a third party.
