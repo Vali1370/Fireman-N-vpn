@@ -225,3 +225,26 @@ This is a reusable calculation component only. It is not wired to a live VPN eng
 The traffic-rate calculator is now wired into the existing per-peer WireGuard statistics row. Each peer's cumulative RX/TX byte counters are sampled against Android's monotonic `SystemClock.elapsedRealtimeNanos()`; the UI displays separate receive/send rates alongside the existing cumulative transfer totals. The first sample intentionally shows no rate, and the calculator's reset/out-of-order handling remains in effect.
 
 This is a per-peer WireGuard rate display, not yet an aggregate device-wide rate and not a sing-box rate display. It depends on the existing backend statistics polling cadence and has not been validated by an Android build or device test.
+
+
+## Engine-agnostic VPN handoff arbiter milestone
+
+A small, testable `VpnEngineArbiter` now owns the shared `VpnEngineLock`
+for a complete cross-engine handoff. The caller declares the target engine
+and supplies shutdown callbacks for WireGuard and sing-box plus the target
+startup callback. The arbiter awaits shutdown of the *other* engine before
+calling the target starter; if shutdown fails, target startup is skipped.
+Cancellation is rethrown, while ordinary startup/shutdown exceptions become
+a failed `Result`.
+
+Three JVM tests cover shutdown-before-start ordering, fail-closed behavior
+when the previous engine cannot stop, and propagation of target startup
+failure. These tests are added but have not been executed.
+
+This is the arbitration primitive, not a finished integration: no real
+sing-box service/controller is registered, and the current WireGuard
+`ExternalVpnEngineController` remains a no-op. All production engine entry
+points must be migrated to this arbiter (or the same shared lock protocol)
+before enabling sing-box. Shutdown callbacks must await actual TUN descriptor
+and service closure; they must not merely dispatch a stop intent. Do not
+call `switchTo` from inside an already-held `VpnEngineLock` block.
