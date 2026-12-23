@@ -248,3 +248,26 @@ points must be migrated to this arbiter (or the same shared lock protocol)
 before enabling sing-box. Shutdown callbacks must await actual TUN descriptor
 and service closure; they must not merely dispatch a stop intent. Do not
 call `switchTo` from inside an already-held `VpnEngineLock` block.
+
+
+## Structured share-link parameter extraction milestone
+
+`ProxyShareLinkParser.ParsedProfile` now exposes a normalized `parameters`
+map in memory in addition to endpoint metadata and the encrypted-at-rest
+original link. The parser extracts URI query options and user-info credentials
+for VLESS, Trojan, Hysteria2, TUIC, SOCKS5, HTTP and HTTPS links; VLESS user
+identity is normalized to `uuid`. VMess JSON primitive fields (including
+transport/TLS metadata) are retained as parameters. Shadowsocks SIP002 and
+legacy whole-authority Base64 links now extract cipher method and password.
+
+The parameter map can contain passwords, UUIDs, and other secrets. It must
+never be logged or displayed, and must only be persisted through the existing
+encrypted repository. The original share URI remains the stored configuration,
+so connection-time conversion can reparse it without introducing a second
+plaintext persistence field.
+
+Tests were added for VLESS REALITY query fields, VMess transport fields,
+Hysteria2 credentials, Trojan credentials/query options, and both Shadowsocks
+formats. They have not been executed. This is still parsing, not full protocol
+validation or sing-box JSON generation; required-field validation and exact
+sing-box schema mapping remain the next stage.
