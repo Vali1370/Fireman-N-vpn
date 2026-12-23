@@ -296,3 +296,40 @@ cipher/password mapping, SOCKS credentials, and basic string redaction. These
 tests have not been executed. This remains an intermediate model: it is not a
 sing-box configuration builder, does not prove that every optional protocol
 feature is supported, and is not connected to a VPN service.
+
+
+## sing-box outbound JSON builder milestone (1.14 schema target)
+
+Added `SingBoxOutboundBuilder`, a pure Kotlin builder that emits a single
+sing-box outbound JSON object from the validated in-memory connection model.
+The current mapping covers VLESS, VMess, Shadowsocks, Trojan, Hysteria2, TUIC,
+SOCKS5 and HTTP/HTTPS. It includes the shared TLS object, uTLS fingerprint,
+REALITY client public key/short ID, WebSocket/HTTP/gRPC/HTTPUpgrade/QUIC
+transport shapes, Hysteria2 Salamander obfuscation, and TUIC congestion-control
+validation. Unknown transports and malformed REALITY short IDs fail closed.
+TUIC user-info is now normalized as UUID plus password rather than username.
+
+The output JSON contains credentials and is sensitive: never log it, display
+it, or send it to analytics. `buildOutboundSection` only wraps the outbound
+under `outbounds`; it is deliberately not a complete sing-box VPN config.
+It does not create the TUN inbound, DNS/routing policy, platform options,
+service lifecycle, or VPN permissions. Unsupported protocol-specific options
+must be rejected or implemented explicitly rather than silently discarded.
+
+The mapping is based on the sing-box outbound, TLS, and V2Ray transport
+documentation:
+- https://sing-box.sagernet.org/en/docs/configuration/outbound/
+- https://sing-box.sagernet.org/en/docs/configuration/outbound/vless/
+- https://sing-box.sagernet.org/en/docs/configuration/outbound/vmess/
+- https://sing-box.sagernet.org/en/docs/configuration/outbound/shadowsocks/
+- https://sing-box.sagernet.org/en/docs/configuration/outbound/trojan/
+- https://sing-box.sagernet.org/en/docs/configuration/outbound/hysteria2/
+- https://sing-box.sagernet.org/en/docs/configuration/outbound/tuic/
+- https://sing-box.sagernet.org/en/docs/configuration/shared/tls/
+- https://sing-box.sagernet.org/en/docs/configuration/shared/v2ray-transport/
+
+Unit tests have been added for representative protocol output, REALITY,
+transport mapping, credential placement, and fail-closed invalid inputs.
+They have not been executed. No Gradle build, libbox dependency resolution,
+or device test has been completed. The builder is not yet connected to a
+running sing-box service.
