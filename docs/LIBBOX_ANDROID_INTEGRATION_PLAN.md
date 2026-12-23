@@ -116,3 +116,32 @@ The official libbox 1.14.10 release metadata advertises `minSdk 24`, `armeabi-v7
 - Before adding a sing-box start API, refactor the ownership boundary so exactly one layer acquires the mutex and passes the protected operation through; do not work around this with a second mutex or fire-and-forget stop intents.
 
 This is a deliberate integration gate: the current `VpnEngineArbiter` is a useful primitive, but it is not yet a safe drop-in wrapper around the existing coordinator methods.
+
+
+## sing-box 1.14.10 full-config schema findings (pinned source)
+
+The source-level schema review was performed against the `v1.14.10` tag of `SagerNet/sing-box`, not the moving `testing` branch. The following field names and constraints are confirmed in that tag:
+
+- `option.TunInboundOptions` exposes `address`, `auto_route`, `strict_route`, `route_address`, `route_exclude_address`, `stack`, and Android package include/exclude fields. The documented address examples are `172.19.0.1/30` and `fdfe:dcba:9876::1/126`; `stack` is constrained to `system`, `gvisor`, or `mixed`.
+- `option.RouteOptions` exposes `rules`, `final`, and `auto_detect_interface` (plus Android VPN override options). Do not use old V2Ray/Xray-style `inbounds` or `streamSettings` schemas for this engine.
+- `option.RawDNSOptions` uses `servers`, `rules`, and `final`. Legacy DNS server formats are explicitly rejected in 1.14.10; the migration error points to the new DNS server formats.
+- DNS server options are tagged objects. The HTTPS server options inherit `server`, `server_port`, `detour`, and a TLS options object, and expose `path`, `method`, and `headers`. TLS fields include `enabled`, `server_name`, `insecure`, and `alpn`.
+- `option.DialerOptions` confirms `detour` as the outbound-selection field.
+
+Implementation implications:
+
+1. Build a complete config only after the selected outbound is built and validated.
+2. Add a TUN inbound using a platform-agreed address/stack and route settings; do not assume the sample addresses without checking libbox's Android TUN contract and the app's existing DNS/kill-switch policy.
+3. Add DNS using the 1.14.10 tagged server format. Decide bootstrap resolution deliberately; a DNS-over-HTTPS server routed through the proxy must not depend on resolving the proxy endpoint through itself.
+4. Set route final to the selected proxy outbound and provide a direct outbound only for explicitly intended bootstrap/control traffic. Do not silently fall back to direct when proxy startup fails.
+5. Validate the complete generated JSON with the exact libbox 1.14.10 parser before connecting it to a VPN service.
+
+Pinned source files inspected:
+
+- https://github.com/SagerNet/sing-box/blob/v1.14.10/option/tun.go
+- https://github.com/SagerNet/sing-box/blob/v1.14.10/option/dns.go
+- https://github.com/SagerNet/sing-box/blob/v1.14.10/option/route.go
+- https://github.com/SagerNet/sing-box/blob/v1.14.10/option/outbound.go
+- https://github.com/SagerNet/sing-box/blob/v1.14.10/option/tls.go
+
+This is a source-schema review, not a runtime validation. No full config builder or libbox parser test has been added yet because the exact 1.14.10 Android AAR/API has not been inspected from the binary artifact.
