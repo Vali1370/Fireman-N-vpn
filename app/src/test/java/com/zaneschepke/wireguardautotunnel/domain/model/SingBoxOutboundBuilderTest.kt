@@ -43,6 +43,39 @@ class SingBoxOutboundBuilderTest {
     }
 
     @Test
+    fun keepsVmessCipherSecuritySeparateFromTlsMode() {
+        val config = ProxyConnectionConfigFactory.from(
+            "vmess://" + java.util.Base64.getEncoder().encodeToString(
+                """{"add":"vmess.example","port":"443","id":"vmess-id","tls":"tls","security":"aes-128-gcm"}""".toByteArray(),
+            ),
+        )
+        val outbound = SingBoxOutboundBuilder.build(config)
+        assertEquals("aes-128-gcm", outbound.getValue("security").jsonPrimitive.content)
+        assertTrue(outbound.containsKey("tls"))
+    }
+
+    @Test
+    fun rejectsUnsupportedVmessTlsAndCipherModes() {
+        val invalidTls = ProxyConnectionConfigFactory.from(
+            "vmess://" + java.util.Base64.getEncoder().encodeToString(
+                """{"add":"vmess.example","port":"443","id":"vmess-id","tls":"reality"}""".toByteArray(),
+            ),
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            SingBoxOutboundBuilder.build(invalidTls)
+        }
+
+        val invalidCipher = ProxyConnectionConfigFactory.from(
+            "vmess://" + java.util.Base64.getEncoder().encodeToString(
+                """{"add":"vmess.example","port":"443","id":"vmess-id","scy":"not-a-cipher"}""".toByteArray(),
+            ),
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            SingBoxOutboundBuilder.build(invalidCipher)
+        }
+    }
+
+    @Test
     fun buildsTuicAndMapsUuidPasswordAndCongestion() {
         val config = ProxyConnectionConfigFactory.from(
             "tuic://user-id:secret@tuic.example:443?congestion_control=bbr",
