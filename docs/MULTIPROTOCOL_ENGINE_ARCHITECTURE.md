@@ -271,3 +271,28 @@ Hysteria2 credentials, Trojan credentials/query options, and both Shadowsocks
 formats. They have not been executed. This is still parsing, not full protocol
 validation or sing-box JSON generation; required-field validation and exact
 sing-box schema mapping remain the next stage.
+
+
+## Validated proxy connection input milestone
+
+A new pure Kotlin `ProxyConnectionConfigFactory` converts parsed share links
+into a typed, engine-neutral connection input. It rejects unsupported protocol
+values, missing/invalid endpoint metadata, and missing protocol credentials:
+VLESS/VMess/TUIC require an identity; Shadowsocks requires cipher method and
+password; Trojan/Hysteria2/TUIC require a password. It maps common VLESS
+REALITY aliases (`pbk`, `sid`, `fp`), TLS/SNI, ALPN, transport, VMess
+alterId/security, obfuscation, and congestion-control fields without generating
+sing-box JSON.
+
+The parser was corrected so Trojan and Hysteria2 user-info is treated as the
+password as a whole (including a colon), rather than incorrectly splitting it
+into username/password. The typed model redacts secret values from its
+`toString`; callers must still avoid logging individual secret properties or
+the original share link.
+
+Unit tests were added for VLESS REALITY mapping, VMess transport and alterId,
+Trojan colon-containing passwords, missing required credentials, Shadowsocks
+cipher/password mapping, SOCKS credentials, and basic string redaction. These
+tests have not been executed. This remains an intermediate model: it is not a
+sing-box configuration builder, does not prove that every optional protocol
+feature is supported, and is not connected to a VPN service.
