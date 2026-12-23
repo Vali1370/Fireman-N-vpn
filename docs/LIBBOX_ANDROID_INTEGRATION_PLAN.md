@@ -79,3 +79,29 @@ Useful references:
 ## Current validation status
 
 This document records the integration contract only. The libbox AAR has not been downloaded and checksum-verified in this build environment; Gradle dependency resolution has not been attempted; no libbox service has been implemented; no tests, Android build, or device test have been run.
+
+
+## Verified WireGuard VPN ownership (pinned backend 1.17.1)
+
+The app's `app/src/main/AndroidManifest.xml` does not declare the WireGuard `VpnService` directly because it is contributed by the Android manifest in the pinned `com.wgtunnel:backend` dependency. The corresponding source at `wgtunnel/core` tag `1.17.1` declares:
+
+- `com.wgtunnel.backend.service.VpnService` with `android.permission.BIND_VPN_SERVICE` and the `android.net.VpnService` intent action.
+- `VpnCompanionService` for foreground lifecycle/notification support.
+- `TunnelService` for non-OS-TUN proxy-mode tunnels.
+
+The backend's Android `RuntimeManager` owns the `VpnService` instance and its TUN descriptor. `Backend.stopAllActiveTunnels()` stops active tunnels and calls `destroyVpnRuntime(...)`; however, `RuntimeManager.stopVpnService()` deliberately keeps the VPN service alive when its kill switch is active. In that case it closes the tunnel FD but preserves the kill-switch interface. `setKillSwitch(null)` releases that retained service when no VPN tunnel remains.
+
+**Handoff consequence:** the WireGuard stop callback used before sing-box starts must await both `TunnelProvider.stopActiveTunnels()` and `TunnelProvider.disableKillSwitch()` (and propagate either failure). Stopping tunnels alone is not proof that Android's VPN slot has been released. This behavior is confirmed against the exact backend tag `1.17.1` used by this app's version catalog, not only the upstream moving branch.
+
+The inverse handoff must await the sing-box service's full shutdown and TUN descriptor closure before calling the existing WireGuard start path. Do not try to instantiate or manipulate the dependency's internal `VpnService` directly; use the public `TunnelProvider`/backend boundary for WireGuard lifecycle.
+
+Source references inspected for this contract:
+
+- https://github.com/wgtunnel/core/blob/1.17.1/backend/src/androidMain/AndroidManifest.xml
+- https://github.com/wgtunnel/core/blob/1.17.1/backend/src/androidMain/kotlin/com/wgtunnel/backend/service/RuntimeManager.android.kt
+- https://github.com/wgtunnel/core/blob/1.17.1/backend/src/commonMain/kotlin/com/wgtunnel/backend/TunnelBackend.kt
+- https://github.com/wgtunnel/core/blob/1.17.1/backend/src/commonMain/kotlin/com/wgtunnel/backend/Backend.kt
+
+## Remaining artifact verification
+
+The official libbox 1.14.10 release metadata advertises `minSdk 24`, `armeabi-v7a`, `arm64-v8a`, `x86`, and `x86_64`, and publishes the AAR SHA-256. This is release metadata only: the AAR bytes have not yet been downloaded and hashed locally, and its exact generated Java/Kotlin API has not yet been inspected from the artifact. The app's current `minSdk 26` and ARM ABI splits are therefore compatible on paper, not yet build-verified.
