@@ -909,6 +909,12 @@
     <string name="proxy_share_link_hint">Paste a vless://, vmess:// or other supported link</string>
     <string name="paste_proxy_clipboard">Paste clipboard</string>
     <string name="import_proxy_file">Import file</string>
+    <string name="scan_proxy_qr">Scan QR code</string>
+    <string name="proxy_qr_empty">The QR code does not contain readable text</string>
+    <string name="proxy_qr_loaded">Proxy link loaded from QR code</string>
+    <string name="proxy_qr_invalid">The QR code does not contain a supported proxy link</string>
+    <string name="proxy_qr_scan_failed">Could not scan this QR code</string>
+    <string name="proxy_qr_camera_permission">Camera permission is required to scan a QR code</string>
     <string name="proxy_clipboard_empty">Clipboard is empty</string>
     <string name="proxy_clipboard_loaded">Proxy link loaded from clipboard</string>
     <string name="proxy_file_loaded">Proxy link loaded from file</string>
