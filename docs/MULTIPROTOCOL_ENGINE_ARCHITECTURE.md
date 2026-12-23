@@ -211,3 +211,10 @@ This milestone does not yet include QR scanning, raw sing-box JSON import/valida
 share link is not evidence that the protocol can connect. A future UI should
 only expose connection controls once the sing-box engine and shared VPN
 arbitration have been implemented and tested.
+
+
+## Real traffic-rate calculation foundation
+
+A pure Kotlin `TrafficRateCalculator` now derives RX/TX bytes-per-second from two cumulative counter samples. It requires monotonic-clock timestamps, withholds a rate for the first sample, ignores out-of-order timestamps without moving its baseline, treats counter decreases as engine counter resets (zero delta), and supports explicit baseline reset. Unit tests cover these cases and negative-counter rejection.
+
+This is a reusable calculation component only. It is not wired to a live VPN engine yet; no speed indicator should use it until a real engine supplies cumulative counters sampled with a monotonic clock. The unit tests have been added but have not been executed in this environment.
