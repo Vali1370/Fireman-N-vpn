@@ -11,6 +11,7 @@ import com.zaneschepke.wireguardautotunnel.core.orchestration.ShortcutCoordinato
 import com.zaneschepke.wireguardautotunnel.core.orchestration.StartupCoordinator
 import com.zaneschepke.wireguardautotunnel.core.orchestration.TunnelBackendCoordinator
 import com.zaneschepke.wireguardautotunnel.core.orchestration.TunnelCoordinator
+import com.zaneschepke.wireguardautotunnel.core.orchestration.VpnEngineArbiter
 import com.zaneschepke.wireguardautotunnel.core.orchestration.VpnEngineLock
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.qualifier.named
@@ -25,6 +26,7 @@ val coordinatorModule = module {
     singleOf(::AutoTunnelCoordinator)
     singleOf(::DnsSettingsCoordinator)
     singleOf(::VpnEngineLock)
+    singleOf(::VpnEngineArbiter)
     single<ExternalVpnEngineController> { NoOpExternalVpnEngineController }
     single {
         TunnelCoordinator(
