@@ -105,3 +105,14 @@ Source references inspected for this contract:
 ## Remaining artifact verification
 
 The official libbox 1.14.10 release metadata advertises `minSdk 24`, `armeabi-v7a`, `arm64-v8a`, `x86`, and `x86_64`, and publishes the AAR SHA-256. This is release metadata only: the AAR bytes have not yet been downloaded and hashed locally, and its exact generated Java/Kotlin API has not yet been inspected from the artifact. The app's current `minSdk 26` and ARM ABI splits are therefore compatible on paper, not yet build-verified.
+
+
+## Coordinator lock constraint verified in the app
+
+`TunnelCoordinator.startTunnel`, `startTunnelIfIdle`, `stopTunnel`, `stopActiveTunnels`, and `exclusively` acquire `VpnEngineLock`. The current WireGuard start hook `startTunnelInternal()` invokes `ExternalVpnEngineController.stopIfRunning()` while that lock is already held. Therefore:
+
+- The WireGuard-to-sing-box stop bridge must be a lock-aware callback that does not call `VpnEngineArbiter.switchTo()` and does not reacquire `VpnEngineLock`.
+- A sing-box start entry point must be serialized with the same lock, but must not call `switchTo()` from inside `TunnelCoordinator.exclusively { ... }` because that would attempt to acquire the non-reentrant mutex twice.
+- Before adding a sing-box start API, refactor the ownership boundary so exactly one layer acquires the mutex and passes the protected operation through; do not work around this with a second mutex or fire-and-forget stop intents.
+
+This is a deliberate integration gate: the current `VpnEngineArbiter` is a useful primitive, but it is not yet a safe drop-in wrapper around the existing coordinator methods.
