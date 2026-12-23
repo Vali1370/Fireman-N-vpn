@@ -205,7 +205,7 @@ The new route is protected by the existing `SecureRoute` mechanism and is
 registered in the main Navigation 3 entry provider. The existing local SOCKS5
 and HTTP listener configuration remains separate from remote proxy profiles.
 
-The screen now supports importing one share URI from the clipboard or from a user-selected text/config file. File reads are capped at 32 KiB, and the first non-empty line must parse as a supported share URI before it is placed into the import field. The app does not request broad storage permission; Android’s document picker grants access only to the selected document.
+The screen now supports importing one share URI from the clipboard, a user-selected text/config file, or the on-device QR scanner (Quickie FOSS). QR results are treated as untrusted text and must pass the same protocol parser before entering the profile form. File reads are capped at 32 KiB, and the first non-empty line must parse as a supported share URI before it is placed into the import field. The app does not request broad storage permission; Android’s document picker grants access only to the selected document.
 
 This milestone does not yet include QR scanning, raw sing-box JSON import/validation, editing/renaming, subscription refresh, profile activation, or a connected engine. The screen intentionally does not display a Connect button: saving a
 share link is not evidence that the protocol can connect. A future UI should
