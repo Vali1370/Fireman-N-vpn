@@ -145,3 +145,32 @@ Pinned source files inspected:
 - https://github.com/SagerNet/sing-box/blob/v1.14.10/option/tls.go
 
 This is a source-schema review, not a runtime validation. No full config builder or libbox parser test has been added yet because the exact 1.14.10 Android AAR/API has not been inspected from the binary artifact.
+
+## DNS bootstrap and Android TUN policy (pinned sing-box 1.14.10 docs)
+
+A further review of the documentation shipped at the exact `v1.14.10` tag identified two configuration hazards that must be resolved before introducing a full-config builder:
+
+- The new tagged DNS server format is required. For a UDP DNS server, `server` is required; if it is a hostname, its dial fields must include a `domain_resolver`. The old DNS server format must not be emitted.
+- DNS server dial behavior is not equivalent to the legacy DNS format: the new server uses outbound-style dial fields and defaults to a direct dial unless a detour is specified. A DNS server sent through the selected proxy must not be used to resolve that same proxy's hostname, or startup can become circular.
+- The route schema exposes `default_domain_resolver`, and dial options expose `domain_resolver`. The app must choose a deliberate bootstrap strategy for the proxy endpoint before enabling proxy-routed DNS. Do not silently fall back to a direct resolver after proxy startup failure.
+- In sing-box 1.14.10, TUN `dns_mode` supports `disabled`, `native`, and `hijack`. When `auto_route` is enabled, `hijack` is the documented default. The generated configuration must set the intended mode explicitly rather than relying on this default.
+- The Android integration must separately validate how the platform `OpenTun` callback configures Android's `VpnService.Builder`. Do not assume desktop/Linux `auto_route` behavior or enable Linux-only routing controls in the Android profile.
+
+### Required preflight before full-config generation
+
+1. Resolve the selected proxy endpoint using a controlled pre-VPN bootstrap step, or require a validated numeric endpoint address while preserving the original TLS server name/SNI where applicable.
+2. Keep the endpoint's resolved address and the original hostname distinct; never overwrite the TLS identity with the numeric address.
+3. Choose an explicit DNS server and route policy. If DNS is detoured through the proxy, ensure the proxy endpoint itself does not depend on that DNS path.
+4. Set TUN `dns_mode` explicitly and align it with the Android TUN address/DNS behavior implemented by the eventual `PlatformInterface.OpenTun`.
+5. Add tests for hostname endpoint bootstrap, IP-literal endpoints, DNS detour selection, and fail-closed behavior before any service integration.
+
+Pinned documentation reviewed:
+
+- https://github.com/SagerNet/sing-box/blob/v1.14.10/docs/configuration/inbound/tun.md
+- https://github.com/SagerNet/sing-box/blob/v1.14.10/docs/configuration/dns/index.md
+- https://github.com/SagerNet/sing-box/blob/v1.14.10/docs/configuration/dns/server/index.md
+- https://github.com/SagerNet/sing-box/blob/v1.14.10/docs/configuration/dns/server/udp.md
+- https://github.com/SagerNet/sing-box/blob/v1.14.10/docs/configuration/route/index.md
+
+This is a documentation/schema review only. No complete VPN JSON, Android TUN service, libbox dependency, or runtime DNS path has been implemented or validated yet.
+
