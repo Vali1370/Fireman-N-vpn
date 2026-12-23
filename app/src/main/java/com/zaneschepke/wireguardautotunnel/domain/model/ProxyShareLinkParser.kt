@@ -135,7 +135,7 @@ object ProxyShareLinkParser {
         val password = if (separator >= 0) decoded.substring(separator + 1) else null
         return buildMap {
             if (username.isNotBlank()) {
-                put(if (protocol == ProxyProtocol.VLESS) "uuid" else "username", username)
+                put(if (protocol == ProxyProtocol.VLESS || protocol == ProxyProtocol.TUIC) "uuid" else "username", username)
             }
             if (!password.isNullOrBlank()) put("password", password)
         }
