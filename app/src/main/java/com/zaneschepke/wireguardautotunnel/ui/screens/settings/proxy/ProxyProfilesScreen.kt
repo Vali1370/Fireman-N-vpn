@@ -4,6 +4,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import io.github.g00fy2.quickie.ScanQRCode
+import io.github.g00fy2.quickie.QRResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -54,6 +56,27 @@ fun ProxyProfilesScreen(repository: ProxyProfileRepository = koinInject()) {
     var message by remember { mutableStateOf<String?>(null) }
     var isSaving by remember { mutableStateOf(false) }
 
+    val qrScanner = rememberLauncherForActivityResult(ScanQRCode()) { result ->
+        if (result is QRResult.QRSuccess) {
+            val scannedText = result.content.rawValue?.trim()
+            if (scannedText.isNullOrBlank()) {
+                message = context.getString(R.string.proxy_qr_empty)
+            } else {
+                try {
+                    ProxyShareLinkParser.parse(scannedText)
+                    shareLink = scannedText
+                    message = context.getString(R.string.proxy_qr_loaded)
+                } catch (error: IllegalArgumentException) {
+                    message = error.message ?: context.getString(R.string.proxy_qr_invalid)
+                }
+            }
+        } else if (result is QRResult.QRError) {
+            message = context.getString(R.string.proxy_qr_scan_failed)
+        } else if (result is QRResult.QRMissingPermission) {
+            message = context.getString(R.string.proxy_qr_camera_permission)
+        }
+    }
+
     val filePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri: Uri? ->
@@ -96,6 +119,12 @@ fun ProxyProfilesScreen(repository: ProxyProfileRepository = koinInject()) {
             singleLine = false,
             modifier = Modifier.fillMaxWidth(),
         )
+        OutlinedButton(
+            onClick = { qrScanner.launch(null) },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(stringResource(R.string.scan_proxy_qr))
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
