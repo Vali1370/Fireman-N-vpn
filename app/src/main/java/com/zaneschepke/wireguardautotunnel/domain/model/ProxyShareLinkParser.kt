@@ -127,6 +127,9 @@ object ProxyShareLinkParser {
             return parseShadowsocksUserInfo(rawUserInfo)
         }
         val decoded = decodeComponent(rawUserInfo)
+        if (protocol == ProxyProtocol.TROJAN || protocol == ProxyProtocol.HYSTERIA2) {
+            return if (decoded.isNotBlank()) mapOf("password" to decoded) else emptyMap()
+        }
         val separator = decoded.indexOf(':')
         val username = if (separator >= 0) decoded.substring(0, separator) else decoded
         val password = if (separator >= 0) decoded.substring(separator + 1) else null
