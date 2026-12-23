@@ -218,3 +218,10 @@ arbitration have been implemented and tested.
 A pure Kotlin `TrafficRateCalculator` now derives RX/TX bytes-per-second from two cumulative counter samples. It requires monotonic-clock timestamps, withholds a rate for the first sample, ignores out-of-order timestamps without moving its baseline, treats counter decreases as engine counter resets (zero delta), and supports explicit baseline reset. Unit tests cover these cases and negative-counter rejection.
 
 This is a reusable calculation component only. It is not wired to a live VPN engine yet; no speed indicator should use it until a real engine supplies cumulative counters sampled with a monotonic clock. The unit tests have been added but have not been executed in this environment.
+
+
+## WireGuard live transfer-rate UI integration
+
+The traffic-rate calculator is now wired into the existing per-peer WireGuard statistics row. Each peer's cumulative RX/TX byte counters are sampled against Android's monotonic `SystemClock.elapsedRealtimeNanos()`; the UI displays separate receive/send rates alongside the existing cumulative transfer totals. The first sample intentionally shows no rate, and the calculator's reset/out-of-order handling remains in effect.
+
+This is a per-peer WireGuard rate display, not yet an aggregate device-wide rate and not a sing-box rate display. It depends on the existing backend statistics polling cadence and has not been validated by an Android build or device test.
