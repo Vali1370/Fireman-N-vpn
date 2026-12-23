@@ -95,7 +95,7 @@ object ProxyConnectionConfigFactory {
         require(
             profile.protocol != ProxyProtocol.VMESS ||
                 vmessSecurity == null ||
-                vmessSecurity in setOf("auto", "none", "zero", "aes-128-gcm", "chacha20-poly1305"),
+                vmessSecurity in setOf("auto", "none", "zero", "aes-128-gcm", "chacha20-poly1305", "aes-128-ctr"),
         ) { "Unsupported VMess security method" }
 
         return ProxyConnectionConfig(
