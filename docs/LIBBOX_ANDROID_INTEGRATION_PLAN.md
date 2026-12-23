@@ -227,3 +227,15 @@ Pinned Android reference files inspected at the 1.14.10 version commit:
 
 This source review closes the version-specific Android lifecycle research gap at source level. It does not replace inspection of the official AAR, compilation, parser validation, or device testing.
 
+## Official Android AAR release metadata (1.14.10)
+
+The published GitHub Release was checked through the official repository's Releases API:
+
+- Release: https://github.com/singbox-libbox/libbox-android/releases/tag/1.14.10
+- Exact AAR asset: https://github.com/singbox-libbox/libbox-android/releases/download/1.14.10/libbox.aar
+- Asset size reported by GitHub: 120,030,612 bytes.
+- Published SHA-256: `f5cc11c29327651560d78cb1d70d46625d9da042c72099148e97b1215eca0fa7`.
+- Published ABI/minimum SDK metadata: `arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`; `minSdk 24`.
+- Published Gradle coordinate: `com.github.singbox-libbox:libbox-android:1.14.10`.
+
+The release metadata is now independently confirmed from the official GitHub API. This does **not** mean the 120 MB AAR was downloaded, locally hashed, inspected, or resolved by Fireman VPN: the binary download endpoint was inaccessible to the available file-transfer path in this session. Keep the dependency gate closed until the actual artifact is downloaded and its digest and ABI contents are verified. The official repository is GPL-3.0; complete the distribution/license review before shipping a combined application.
