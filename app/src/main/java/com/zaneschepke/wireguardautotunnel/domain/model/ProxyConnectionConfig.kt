@@ -41,6 +41,9 @@ object ProxyConnectionConfigFactory {
         from(ProxyShareLinkParser.parse(link))
 
     fun from(profile: ProxyShareLinkParser.ParsedProfile): ProxyConnectionConfig {
+        require(profile.protocol != ProxyProtocol.UNKNOWN) { "Unsupported proxy protocol" }
+        require(profile.endpointHost.isNotBlank()) { "Proxy server address is missing" }
+        require(profile.endpointPort in 1..65535) { "Proxy server port is missing or invalid" }
         val p = profile.parameters
         fun value(vararg keys: String): String? =
             keys.firstNotNullOfOrNull { key -> p[key]?.takeIf(String::isNotBlank) }
