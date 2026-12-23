@@ -69,14 +69,34 @@ object ProxyConnectionConfigFactory {
             required("Cipher method", "method")
         } else value("method")
 
-        val tlsMode = value("security", "tls")?.lowercase()
+        // VMess cipher/security and TLS are separate settings. Never interpret its
+        // "security" cipher field as the TLS mode when a "tls" field is present.
+        val tlsMode = when (profile.protocol) {
+            ProxyProtocol.VLESS -> value("security")?.lowercase()
+            ProxyProtocol.VMESS -> value("tls")?.lowercase()
+            else -> value("tls", "security")?.lowercase()
+        }
+        if (profile.protocol == ProxyProtocol.VLESS || profile.protocol == ProxyProtocol.VMESS) {
+            require(tlsMode == null || tlsMode in setOf("none", "false", "0", "tls", "reality")) {
+                "Unsupported TLS mode for ${profile.protocol}"
+            }
+            require(profile.protocol != ProxyProtocol.VMESS || tlsMode != "reality") {
+                "VMess does not support the VLESS REALITY mode"
+            }
+        }
         val tlsEnabled = when (profile.protocol) {
-            ProxyProtocol.VLESS, ProxyProtocol.VMESS -> tlsMode != null && tlsMode !in setOf("none", "false", "0")
+            ProxyProtocol.VLESS, ProxyProtocol.VMESS -> tlsMode == "tls" || tlsMode == "reality"
             ProxyProtocol.TROJAN, ProxyProtocol.HYSTERIA2, ProxyProtocol.TUIC, ProxyProtocol.HTTPS -> true
             else -> tlsMode != null && tlsMode !in setOf("none", "false", "0")
         }
         val alterId = value("aid", "alterid")?.toIntOrNull()
         require(value("aid", "alterid") == null || alterId != null) { "VMess alterId must be a number" }
+        val vmessSecurity = value("scy", "security")?.lowercase()
+        require(
+            profile.protocol != ProxyProtocol.VMESS ||
+                vmessSecurity == null ||
+                vmessSecurity in setOf("auto", "none", "zero", "aes-128-gcm", "chacha20-poly1305"),
+        ) { "Unsupported VMess security method" }
 
         return ProxyConnectionConfig(
             protocol = profile.protocol,
@@ -99,7 +119,7 @@ object ProxyConnectionConfigFactory {
             transportHost = value("host"),
             transportServiceName = value("servicename", "service_name"),
             vmessAlterId = alterId,
-            vmessSecurity = value("scy", "security"),
+            vmessSecurity = vmessSecurity,
             obfuscationType = value("obfs"),
             obfuscationPassword = value("obfs-password", "obfs_password"),
             congestionControl = value("congestion_control", "congestion"),
