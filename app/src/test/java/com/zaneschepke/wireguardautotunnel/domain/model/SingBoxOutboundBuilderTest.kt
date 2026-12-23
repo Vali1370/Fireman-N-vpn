@@ -56,22 +56,20 @@ class SingBoxOutboundBuilderTest {
 
     @Test
     fun rejectsUnsupportedVmessTlsAndCipherModes() {
-        val invalidTls = ProxyConnectionConfigFactory.from(
-            "vmess://" + java.util.Base64.getEncoder().encodeToString(
-                """{"add":"vmess.example","port":"443","id":"vmess-id","tls":"reality"}""".toByteArray(),
-            ),
-        )
         assertThrows(IllegalArgumentException::class.java) {
-            SingBoxOutboundBuilder.build(invalidTls)
+            ProxyConnectionConfigFactory.from(
+                "vmess://" + java.util.Base64.getEncoder().encodeToString(
+                    """{"add":"vmess.example","port":"443","id":"vmess-id","tls":"reality"}""".toByteArray(),
+                ),
+            )
         }
 
-        val invalidCipher = ProxyConnectionConfigFactory.from(
-            "vmess://" + java.util.Base64.getEncoder().encodeToString(
-                """{"add":"vmess.example","port":"443","id":"vmess-id","scy":"not-a-cipher"}""".toByteArray(),
-            ),
-        )
         assertThrows(IllegalArgumentException::class.java) {
-            SingBoxOutboundBuilder.build(invalidCipher)
+            ProxyConnectionConfigFactory.from(
+                "vmess://" + java.util.Base64.getEncoder().encodeToString(
+                    """{"add":"vmess.example","port":"443","id":"vmess-id","scy":"not-a-cipher"}""".toByteArray(),
+                ),
+            )
         }
     }
 
