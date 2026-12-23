@@ -538,7 +538,7 @@
     <string name="socks5_proxy_protected_template">socks5 proxy: %1$s (password protected)</string>
     <string name="http_proxy_template">http proxy: %1$s</string>
     <string name="http_proxy_protected_template">http proxy: %1$s (password protected)</string>
-    <string name="peer_template">peer: %1$s</string>
+    <string name="peer_template">peer: %1$s</string>\n    <string name="transfer_rate_template">speed: ↓ %1$s/s  ↑ %2$s/s</string>
     <string name="handshake_template">handshake: %1$s</string>
 
     <!-- Notification formatting -->
