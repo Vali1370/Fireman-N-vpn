@@ -1,8 +1,9 @@
 package com.zaneschepke.wireguardautotunnel.domain.model
 
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
@@ -87,7 +88,7 @@ object SingBoxOutboundBuilder {
                     put("enabled", true)
                     config.tlsServerName?.let { put("server_name", it) }
                     if (config.alpn.isNotEmpty()) {
-                        putJsonArray("alpn") { config.alpn.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } }
+                        putJsonArray("alpn") { config.alpn.forEach { add(JsonPrimitive(it)) } }
                     }
                     config.fingerprint?.let { fingerprint ->
                         putJsonObject("utls") {
@@ -148,7 +149,7 @@ object SingBoxOutboundBuilder {
                 "http" -> {
                     config.transportPath?.let { put("path", it) }
                     config.transportHost?.let { host ->
-                        putJsonArray("host") { add(kotlinx.serialization.json.JsonPrimitive(host)) }
+                        putJsonArray("host") { add(JsonPrimitive(host)) }
                     }
                 }
                 "grpc" -> config.transportServiceName?.let { put("service_name", it) }
