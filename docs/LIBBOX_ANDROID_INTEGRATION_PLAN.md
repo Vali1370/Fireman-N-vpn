@@ -174,3 +174,56 @@ Pinned documentation reviewed:
 
 This is a documentation/schema review only. No complete VPN JSON, Android TUN service, libbox dependency, or runtime DNS path has been implemented or validated yet.
 
+## Android client contract verified against sing-box 1.14.10
+
+The official Android client source was located at the exact release version, rather than relying on the newer 1.14.11 or 1.15 beta implementation:
+
+- Repository: https://github.com/SagerNet/sing-box-for-android
+- Version commit: https://github.com/SagerNet/sing-box-for-android/commit/dccb1e2af2421180e27ed0b2762055137e24314a
+- `version.properties` at that commit reports `VERSION_NAME=1.14.10`.
+
+The following Android integration behavior is therefore verified against the same sing-box version selected for Fireman VPN:
+
+### Android VPN service and TUN callback
+
+- The reference app declares its own service extending Android `VpnService`, protected by `android.permission.BIND_VPN_SERVICE`, with the `android.net.VpnService` action.
+- Its `PlatformInterface` implementation receives libbox `TunOptions` in `openTun`, checks VPN permission, creates `VpnService.Builder`, applies the MTU and every supplied IPv4/IPv6 interface address, then establishes the TUN.
+- Android DNS servers are added only when `autoRoute` is enabled and `dnsMode` is not `DNSModeDisabled`.
+- On Android 13+, it applies explicit IPv4/IPv6 route prefixes and exclusions using `addRoute(IpPrefix)` / `excludeRoute(IpPrefix)`; older versions use the route-range fields exposed by the same `TunOptions` API.
+- Include/exclude package rules are applied through `addAllowedApplication` and `addDisallowedApplication` while auto-route is active.
+- The returned `ParcelFileDescriptor` is retained by the service and its raw FD is returned to libbox. Fireman must retain and close its descriptor deterministically; it must not close it while the core still uses the TUN.
+- The reference service implements `autoDetectInterfaceControl(fd)` with Android `VpnService.protect(fd)`, preventing protected upstream sockets from routing back into the VPN.
+
+### libbox command-server lifecycle
+
+The exact-version Android client uses the following API surface:
+
+- `Libbox.setup(SetupOptions)` is initialized once with app-private base, working, and temporary paths.
+- `CommandServer(handler, platformInterface)` is created and started after libbox setup.
+- `CommandServer.startOrReloadService(config, OverrideOptions)` starts or reloads the core from the generated configuration.
+- Shutdown calls `CommandServer.closeService()` and `CommandServer.close()`; the service also closes its retained `ParcelFileDescriptor`, stops its network monitor, and stops the Android service.
+- The Android service handles `onRevoke()` by routing into the same service-stop path.
+
+These method names and lifecycle calls are reference evidence for 1.14.10. They are not yet verified against the downloaded AAR inside Fireman VPN; the exact generated artifact must still be inspected and Gradle-resolved before implementation imports these classes.
+
+### Fireman-specific integration requirements
+
+1. Keep the service implementation Fireman-owned; do not copy GPL source files from the reference client.
+2. Add a dedicated `VpnService` declaration and foreground-service notification/lifecycle handling only after checking the merged manifest against the existing WireGuard dependency manifest.
+3. Implement the full `PlatformInterface` methods required by the exact AAR. Do not create a partial adapter that throws for callbacks the core may invoke.
+4. The TUN callback must consume libbox-provided addresses, routes, DNS, package rules, and MTU; do not duplicate or hardcode them in a second config layer.
+5. Socket protection must call the Android service's `protect(fd)` for upstream/control sockets.
+6. Stop must be an awaited, idempotent operation: stop the libbox core, wait until it no longer owns the TUN, close the retained descriptor, stop monitors/command server, and only then report the VPN slot released to the shared engine arbiter.
+7. A start failure after Android establishes TUN must run the same cleanup path before returning failure. A failed cleanup must block WireGuard startup.
+8. No `GlobalScope`/fire-and-forget stop may be used for engine handoff. Use an owned coroutine scope and a completion result that the arbiter can await.
+
+Pinned Android reference files inspected at the 1.14.10 version commit:
+
+- https://github.com/SagerNet/sing-box-for-android/blob/dccb1e2af2421180e27ed0b2762055137e24314a/app/src/main/AndroidManifest.xml
+- https://github.com/SagerNet/sing-box-for-android/blob/dccb1e2af2421180e27ed0b2762055137e24314a/app/src/main/java/io/nekohasekai/sfa/bg/VPNService.kt
+- https://github.com/SagerNet/sing-box-for-android/blob/dccb1e2af2421180e27ed0b2762055137e24314a/app/src/main/java/io/nekohasekai/sfa/bg/PlatformInterfaceWrapper.kt
+- https://github.com/SagerNet/sing-box-for-android/blob/dccb1e2af2421180e27ed0b2762055137e24314a/app/src/main/java/io/nekohasekai/sfa/bg/BoxService.kt
+- https://github.com/SagerNet/sing-box-for-android/blob/dccb1e2af2421180e27ed0b2762055137e24314a/app/src/main/java/io/nekohasekai/sfa/Application.kt
+
+This source review closes the version-specific Android lifecycle research gap at source level. It does not replace inspection of the official AAR, compilation, parser validation, or device testing.
+
