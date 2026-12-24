@@ -64,6 +64,46 @@ class SingBoxVpnConfigBuilderTest {
     }
 
     @Test
+    fun acceptsValidIpv6BootstrapDnsAndRejectsMalformedIpLiterals() {
+        assertEquals(
+            "2001:4860:4860::8888",
+            SingBoxBootstrapDns("2001:4860:4860::8888").serverAddress,
+        )
+        listOf("2001:::1", "1.1.1", "256.1.1.1", "999.999.999.999").forEach { invalid ->
+            assertThrows(IllegalArgumentException::class.java) {
+                SingBoxBootstrapDns(invalid)
+            }
+        }
+    }
+
+    @Test
+    fun rejectsMalformedTunAndRouteCidrs() {
+        val invalidAddresses = listOf("172.19.0.1", "172.19.0.1/33", "2001:::1/64", "host.example/24")
+        invalidAddresses.forEach { invalid ->
+            assertThrows(IllegalArgumentException::class.java) {
+                SingBoxTunConfig(
+                    addresses = listOf(invalid),
+                    stack = "mixed",
+                    autoRoute = true,
+                    strictRoute = true,
+                    routeAddresses = listOf("0.0.0.0/0"),
+                    dnsMode = "hijack",
+                )
+            }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            SingBoxTunConfig(
+                addresses = listOf("172.19.0.1/30"),
+                stack = "mixed",
+                autoRoute = true,
+                strictRoute = true,
+                routeAddresses = listOf("::/129"),
+                dnsMode = "hijack",
+            )
+        }
+    }
+
+    @Test
     fun rejectsHostnameBootstrapDnsToPreventCircularResolution() {
         assertThrows(IllegalArgumentException::class.java) {
             SingBoxBootstrapDns("dns.example")
