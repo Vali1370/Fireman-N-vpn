@@ -259,6 +259,10 @@ class TunnelCoordinator(
             startExclusive(config, source)
 
         suspend fun stop(id: Int, source: TunnelActionSource) = stopTunnelInternal(id, source)
+
+        /** Stops every active WireGuard tunnel without reacquiring the already-held VPN lock. */
+        suspend fun stopAll(source: TunnelActionSource) =
+            stopActiveTunnelsInternal(source, persistLastActive = true)
     }
 
     private val exclusive = Exclusive()
