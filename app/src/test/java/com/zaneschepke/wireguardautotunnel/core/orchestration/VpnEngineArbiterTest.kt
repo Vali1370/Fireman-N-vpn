@@ -69,4 +69,56 @@ class VpnEngineArbiterTest {
         assertTrue(result.isFailure)
         assertEquals("permission denied", result.exceptionOrNull()?.message)
     }
+
+    @Test
+    fun lockAwareHandoffDoesNotReacquireTheSharedLock() = runBlocking {
+        val events = mutableListOf<String>()
+        val lock = VpnEngineLock()
+        val arbiter = VpnEngineArbiter(lock)
+
+        val result =
+            lock.withLock {
+                arbiter.switchToLocked(
+                    target = VpnEngine.SING_BOX,
+                    stopWireGuard = {
+                        events += "stop-wireguard"
+                        Result.success(Unit)
+                    },
+                    stopSingBox = {
+                        events += "stop-singbox"
+                        Result.success(Unit)
+                    },
+                    startTarget = {
+                        events += "start-singbox"
+                        Result.success(Unit)
+                    },
+                )
+            }
+
+        assertTrue(result.isSuccess)
+        assertEquals(listOf("stop-wireguard", "start-singbox"), events)
+    }
+
+    @Test
+    fun lockAwareHandoffFailsClosedWhenShutdownFails() = runBlocking {
+        var targetStarted = false
+        val lock = VpnEngineLock()
+        val arbiter = VpnEngineArbiter(lock)
+
+        val result =
+            lock.withLock {
+                arbiter.switchToLocked(
+                    target = VpnEngine.SING_BOX,
+                    stopWireGuard = { Result.failure(IllegalStateException("TUN still active")) },
+                    stopSingBox = { Result.success(Unit) },
+                    startTarget = {
+                        targetStarted = true
+                        Result.success(Unit)
+                    },
+                )
+            }
+
+        assertTrue(result.isFailure)
+        assertFalse(targetStarted)
+    }
 }
