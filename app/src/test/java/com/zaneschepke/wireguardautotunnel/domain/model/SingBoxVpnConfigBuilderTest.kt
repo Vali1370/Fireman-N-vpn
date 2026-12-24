@@ -95,13 +95,19 @@ class SingBoxVpnConfigBuilderTest {
                 expectedType,
                 outbounds.single().jsonObject.getValue("type").jsonPrimitive.content,
             )
+            assertFalse(
+                "A direct fallback must not be emitted for $expectedType",
+                outbounds.any { it.jsonObject.getValue("type").jsonPrimitive.content == "direct" },
+            )
+            val route = config.getValue("route").jsonObject
             assertEquals(
-                "No direct fallback should be emitted for $expectedType",
-                1,
-                outbounds.size,
+                "fireman-proxy",
+                route.getValue("final").jsonPrimitive.content,
             )
             val dnsServers = config.getValue("dns").jsonObject.getValue("servers").jsonArray
             assertEquals("2001:4860:4860::8888", dnsServers[0].jsonObject.getValue("server").jsonPrimitive.content)
+            assertEquals("fireman-bootstrap-dns", dnsServers[0].jsonObject.getValue("tag").jsonPrimitive.content)
+            assertEquals("5353", dnsServers[0].jsonObject.getValue("server_port").jsonPrimitive.content)
             assertEquals("5353", dnsServers[1].jsonObject.getValue("server_port").jsonPrimitive.content)
             assertEquals(
                 "fireman-proxy",
@@ -116,7 +122,7 @@ class SingBoxVpnConfigBuilderTest {
             "2001:4860:4860::8888",
             SingBoxBootstrapDns("2001:4860:4860::8888").serverAddress,
         )
-        listOf("2001:::1", "1.1.1", "256.1.1.1", "999.999.999.999").forEach { invalid ->
+        listOf("2001:::1", "1.1.1", "256.1.1.1", "999.999.999.999", "01.1.1.1", "１.1.1.1").forEach { invalid ->
             assertThrows(IllegalArgumentException::class.java) {
                 SingBoxBootstrapDns(invalid)
             }
