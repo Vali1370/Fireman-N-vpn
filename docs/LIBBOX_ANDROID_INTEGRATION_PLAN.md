@@ -268,3 +268,11 @@ Validation status: source and test changes were committed and read back from Git
 The full VPN config test suite now feeds representative VLESS, VMess, Shadowsocks, Trojan, Hysteria2, TUIC, SOCKS5, HTTP, and HTTPS share links through the profile factory and the complete TUN/DNS/route builder. For each profile it asserts the expected sing-box outbound type, exactly one outbound (no implicit direct fallback), the explicit IPv6 bootstrap DNS endpoint/port, and the application DNS detour through the selected proxy.
 
 Validation status: this is committed regression-test coverage only. The test suite has not been executed, and the exact libbox 1.14.10 parser has not validated these generated configurations. Passing these tests in a future local build will still not prove that every remote server's optional protocol features are compatible.
+
+## Numeric address validation and protocol-matrix test hardening
+
+The full-config builder now validates IPv4 octets using ASCII digits only, rejects ambiguous leading-zero octets, and constructs the IPv4 address from parsed octet bytes rather than passing the original string to a hostname-capable resolver. IPv6 parsing remains restricted to hexadecimal/colon/dot characters and must resolve to an IPv6 address.
+
+The full-config protocol matrix now checks that every supported profile selects the expected outbound type, the route final points to the proxy, no `direct` outbound fallback is emitted, and both bootstrap and proxy-routed DNS servers retain the configured numeric endpoint and port. Invalid Unicode-digit and leading-zero IPv4 forms are included in the rejection cases.
+
+These are source and test changes only. The Gradle tests and Android build have not been executed in this environment; the matrix is not runtime-validated against the official libbox AAR.
