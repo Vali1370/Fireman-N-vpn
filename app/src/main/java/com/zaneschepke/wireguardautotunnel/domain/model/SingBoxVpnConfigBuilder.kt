@@ -86,8 +86,9 @@ object SingBoxVpnConfigBuilder {
         outboundTag: String = "fireman-proxy",
     ): JsonObject {
         require(outboundTag.isNotBlank()) { "Proxy outbound tag must not be blank" }
-        require(bootstrapDns.tag != outboundTag) {
-            "DNS server tag and proxy outbound tag must be different"
+        val proxyDnsTag = "fireman-proxy-dns"
+        require(bootstrapDns.tag != outboundTag && proxyDnsTag != outboundTag && proxyDnsTag != bootstrapDns.tag) {
+            "DNS server tags and proxy outbound tag must be different"
         }
 
         val outbound = SingBoxOutboundBuilder.build(proxy, outboundTag)
@@ -118,6 +119,8 @@ object SingBoxVpnConfigBuilder {
             putJsonArray("outbounds") { add(outbound) }
             putJsonObject("dns") {
                 putJsonArray("servers") {
+                    // Used only to resolve the proxy endpoint itself; its address is numeric
+                    // and it deliberately stays outside the proxy to avoid a DNS bootstrap loop.
                     add(
                         buildJsonObject {
                             put("type", "udp")
@@ -126,11 +129,23 @@ object SingBoxVpnConfigBuilder {
                             put("server_port", bootstrapDns.serverPort)
                         },
                     )
+                    // Application DNS is sent through the selected proxy, not directly to the
+                    // network. The numeric resolver address avoids needing DNS to reach DNS.
+                    add(
+                        buildJsonObject {
+                            put("type", "udp")
+                            put("tag", proxyDnsTag)
+                            put("server", bootstrapDns.serverAddress)
+                            put("server_port", bootstrapDns.serverPort)
+                            put("detour", outboundTag)
+                        },
+                    )
                 }
-                put("final", bootstrapDns.tag)
+                put("final", proxyDnsTag)
             }
             putJsonObject("route") {
                 put("auto_detect_interface", true)
+                put("default_domain_resolver", bootstrapDns.tag)
                 put("final", outboundTag)
             }
         }
