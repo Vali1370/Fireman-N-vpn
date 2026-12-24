@@ -1,0 +1,92 @@
+package com.zaneschepke.wireguardautotunnel.domain.model
+
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class SingBoxVpnConfigBuilderTest {
+    private val tun =
+        SingBoxTunConfig(
+            addresses = listOf("172.19.0.1/30", "fdfe:dcba:9876::1/126"),
+            stack = "mixed",
+            autoRoute = true,
+            strictRoute = true,
+            routeAddresses = listOf("0.0.0.0/0", "::/0"),
+            routeExcludeAddresses = listOf("192.168.0.0/16"),
+            dnsMode = "hijack",
+        )
+
+    @Test
+    fun buildsCompleteTopLevelTunDnsAndProxyRoute() {
+        val proxy =
+            ProxyConnectionConfigFactory.from(
+                "vless://123e4567-e89b-12d3-a456-426614174000@edge.example:443?security=tls&sni=edge.example",
+            )
+        val config =
+            SingBoxVpnConfigBuilder.build(
+                proxy = proxy,
+                tun = tun,
+                bootstrapDns = SingBoxBootstrapDns("1.1.1.1"),
+            )
+
+        val inbound = config.getValue("inbounds").jsonArray.single().jsonObject
+        assertEquals("tun", inbound.getValue("type").jsonPrimitive.content)
+        assertEquals("mixed", inbound.getValue("stack").jsonPrimitive.content)
+        assertEquals("hijack", inbound.getValue("dns_mode").jsonPrimitive.content)
+        assertEquals(2, inbound.getValue("address").jsonArray.size)
+        assertEquals(1, inbound.getValue("route_exclude_address").jsonArray.size)
+
+        val outbound = config.getValue("outbounds").jsonArray.single().jsonObject
+        assertEquals("fireman-proxy", outbound.getValue("tag").jsonPrimitive.content)
+        assertEquals("vless", outbound.getValue("type").jsonPrimitive.content)
+
+        val dns = config.getValue("dns").jsonObject
+        val dnsServer = dns.getValue("servers").jsonArray.single().jsonObject
+        assertEquals("udp", dnsServer.getValue("type").jsonPrimitive.content)
+        assertEquals("1.1.1.1", dnsServer.getValue("server").jsonPrimitive.content)
+        assertEquals("fireman-bootstrap-dns", dns.getValue("final").jsonPrimitive.content)
+
+        val route = config.getValue("route").jsonObject
+        assertEquals("fireman-proxy", route.getValue("final").jsonPrimitive.content)
+        assertTrue(route.getValue("auto_detect_interface").jsonPrimitive.content.toBoolean())
+        assertFalse(config.containsKey("experimental"))
+    }
+
+    @Test
+    fun rejectsHostnameBootstrapDnsToPreventCircularResolution() {
+        assertThrows(IllegalArgumentException::class.java) {
+            SingBoxBootstrapDns("dns.example")
+        }
+    }
+
+    @Test
+    fun rejectsInvalidTunPolicyAndTagCollision() {
+        assertThrows(IllegalArgumentException::class.java) {
+            SingBoxTunConfig(
+                addresses = emptyList(),
+                stack = "mixed",
+                autoRoute = true,
+                strictRoute = true,
+                routeAddresses = listOf("0.0.0.0/0"),
+                dnsMode = "hijack",
+            )
+        }
+
+        val proxy =
+            ProxyConnectionConfigFactory.from(
+                "socks5://proxy.example:1080",
+            )
+        assertThrows(IllegalArgumentException::class.java) {
+            SingBoxVpnConfigBuilder.build(
+                proxy = proxy,
+                tun = tun,
+                bootstrapDns = SingBoxBootstrapDns("9.9.9.9", tag = "fireman-proxy"),
+            )
+        }
+    }
+}
