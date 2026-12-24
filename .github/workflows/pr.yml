@@ -21,7 +21,7 @@ jobs:
       - name: Read JDK version
         id: jdk
         run: |
-          JDK_VERSION=$(sed -nE 's/^jdk[[:space:]]*=[[:space:]]*"([0-9]+)".*/\1/p' gradle/libs.versions.toml)
+          JDK_VERSION=$(sed -nE 's/^jdk[[:space:]]*=[[:space:]]*"([0-9]+)".*/\\1/p' gradle/libs.versions.toml)
           echo "version=$JDK_VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Set up JDK
@@ -38,6 +38,32 @@ jobs:
         run: |
           ./gradlew formatCheck
           echo "Working tree matches ./gradlew format."
+
+  unit_tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read JDK version
+        id: jdk
+        run: |
+          JDK_VERSION=$(sed -nE 's/^jdk[[:space:]]*=[[:space:]]*"([0-9]+)".*/\\1/p' gradle/libs.versions.toml)
+          echo "version=$JDK_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: ${{ steps.jdk.outputs.version }}
+          cache: gradle
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Run app JVM unit tests
+        run: ./gradlew :app:testFdroidDebugUnitTest --stacktrace
 
   actions_lock:
     runs-on: ubuntu-latest
