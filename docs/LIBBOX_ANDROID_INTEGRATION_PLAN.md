@@ -276,3 +276,9 @@ The full-config builder now validates IPv4 octets using ASCII digits only, rejec
 The full-config protocol matrix now checks that every supported profile selects the expected outbound type, the route final points to the proxy, no `direct` outbound fallback is emitted, and both bootstrap and proxy-routed DNS servers retain the configured numeric endpoint and port. Invalid Unicode-digit and leading-zero IPv4 forms are included in the rejection cases.
 
 These are source and test changes only. The Gradle tests and Android build have not been executed in this environment; the matrix is not runtime-validated against the official libbox AAR.
+
+## IPv4 and bootstrap DNS boundary regression cases
+
+The builder regression suite now explicitly covers rejection of ambiguous leading-zero IPv4 octets and non-ASCII Unicode digits in both TUN CIDR inputs and bootstrap DNS addresses. It also checks invalid bootstrap DNS ports below 1 and above 65535, alongside malformed/out-of-range IPv4 values.
+
+Validation status is unchanged: these cases are committed as tests but have not been executed by Gradle or CI. They do not replace runtime parsing with the pinned libbox 1.14.10 artifact.
