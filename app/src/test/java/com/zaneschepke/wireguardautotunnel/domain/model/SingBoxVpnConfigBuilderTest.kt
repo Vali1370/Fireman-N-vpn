@@ -131,7 +131,14 @@ class SingBoxVpnConfigBuilderTest {
 
     @Test
     fun rejectsMalformedTunAndRouteCidrs() {
-        val invalidAddresses = listOf("172.19.0.1", "172.19.0.1/33", "2001:::1/64", "host.example/24")
+        val invalidAddresses = listOf(
+            "172.19.0.1",
+            "172.19.0.1/33",
+            "2001:::1/64",
+            "host.example/24",
+            "01.2.3.4/24",
+            "１.2.3.4/24",
+        )
         invalidAddresses.forEach { invalid ->
             assertThrows(IllegalArgumentException::class.java) {
                 SingBoxTunConfig(
@@ -153,6 +160,20 @@ class SingBoxVpnConfigBuilderTest {
                 routeAddresses = listOf("::/129"),
                 dnsMode = "hijack",
             )
+        }
+    }
+
+    @Test
+    fun rejectsInvalidBootstrapDnsPortsAndAmbiguousIpv4Addresses() {
+        listOf(0, -1, 65536).forEach { invalidPort ->
+            assertThrows(IllegalArgumentException::class.java) {
+                SingBoxBootstrapDns("1.1.1.1", serverPort = invalidPort)
+            }
+        }
+        listOf("01.1.1.1", "１.1.1.1", "1.1.1.256", "1.1.1").forEach { invalidAddress ->
+            assertThrows(IllegalArgumentException::class.java) {
+                SingBoxBootstrapDns(invalidAddress)
+            }
         }
     }
 
