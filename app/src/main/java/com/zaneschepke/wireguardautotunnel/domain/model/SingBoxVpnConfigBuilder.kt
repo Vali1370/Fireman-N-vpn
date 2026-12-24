@@ -1,0 +1,138 @@
+package com.zaneschepke.wireguardautotunnel.domain.model
+
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+
+/**
+ * Explicit platform inputs for a sing-box TUN inbound.
+ *
+ * Addresses and route policy are intentionally required from the Android adapter; this builder
+ * does not guess interface addresses or silently choose a routing stack.
+ */
+data class SingBoxTunConfig(
+    val addresses: List<String>,
+    val stack: String,
+    val autoRoute: Boolean,
+    val strictRoute: Boolean,
+    val routeAddresses: List<String>,
+    val routeExcludeAddresses: List<String> = emptyList(),
+    val dnsMode: String,
+) {
+    init {
+        require(addresses.isNotEmpty() && addresses.all(String::isNotBlank)) {
+            "At least one valid TUN interface address is required"
+        }
+        require(stack in setOf("system", "gvisor", "mixed")) {
+            "Unsupported sing-box TUN stack"
+        }
+        require(routeAddresses.isNotEmpty() && routeAddresses.all(String::isNotBlank)) {
+            "At least one route address is required"
+        }
+        require(routeExcludeAddresses.all(String::isNotBlank)) {
+            "TUN route exclusions must not be blank"
+        }
+        require(dnsMode in setOf("disabled", "native", "hijack")) {
+            "Unsupported sing-box TUN DNS mode"
+        }
+    }
+}
+
+/**
+ * A numeric bootstrap DNS endpoint prevents a hostname resolver from depending on the proxy
+ * whose endpoint may itself need resolving. The endpoint is an explicit user/app policy input.
+ */
+data class SingBoxBootstrapDns(
+    val serverAddress: String,
+    val serverPort: Int = 53,
+    val tag: String = "fireman-bootstrap-dns",
+) {
+    init {
+        require(serverAddress.isNotBlank() && isIpLiteral(serverAddress)) {
+            "Bootstrap DNS must be an IPv4 or IPv6 literal address"
+        }
+        require(serverPort in 1..65535) { "Bootstrap DNS port is invalid" }
+        require(tag.isNotBlank()) { "Bootstrap DNS tag must not be blank" }
+    }
+
+    private fun isIpLiteral(value: String): Boolean {
+        if (value.contains(':')) {
+            return value.all { it in "0123456789abcdefABCDEF:." } &&
+                value.count { it == ':' } >= 2
+        }
+        val parts = value.split('.')
+        return parts.size == 4 && parts.all { part ->
+            part.isNotEmpty() && part.all(Char::isDigit) &&
+                part.toIntOrNull()?.let { it in 0..255 } == true
+        }
+    }
+}
+
+/**
+ * Builds a complete sing-box top-level configuration around one validated proxy outbound.
+ *
+ * The generated JSON contains proxy credentials. Never log, persist in plaintext, or expose it
+ * through analytics or UI diagnostics. Runtime parser validation against the shipped libbox
+ * binary is still required before connecting this builder to a VPN service.
+ */
+object SingBoxVpnConfigBuilder {
+    fun build(
+        proxy: ProxyConnectionConfig,
+        tun: SingBoxTunConfig,
+        bootstrapDns: SingBoxBootstrapDns,
+        outboundTag: String = "fireman-proxy",
+    ): JsonObject {
+        require(outboundTag.isNotBlank()) { "Proxy outbound tag must not be blank" }
+        require(bootstrapDns.tag != outboundTag) {
+            "DNS server tag and proxy outbound tag must be different"
+        }
+
+        val outbound = SingBoxOutboundBuilder.build(proxy, outboundTag)
+        return buildJsonObject {
+            putJsonArray("inbounds") {
+                add(
+                    buildJsonObject {
+                        put("type", "tun")
+                        put("tag", "fireman-tun")
+                        putJsonArray("address") {
+                            tun.addresses.forEach { add(it) }
+                        }
+                        put("stack", tun.stack)
+                        put("auto_route", tun.autoRoute)
+                        put("strict_route", tun.strictRoute)
+                        put("dns_mode", tun.dnsMode)
+                        putJsonArray("route_address") {
+                            tun.routeAddresses.forEach { add(it) }
+                        }
+                        if (tun.routeExcludeAddresses.isNotEmpty()) {
+                            putJsonArray("route_exclude_address") {
+                                tun.routeExcludeAddresses.forEach { add(it) }
+                            }
+                        }
+                    },
+                )
+            }
+            putJsonArray("outbounds") { add(outbound) }
+            putJsonObject("dns") {
+                putJsonArray("servers") {
+                    add(
+                        buildJsonObject {
+                            put("type", "udp")
+                            put("tag", bootstrapDns.tag)
+                            put("server", bootstrapDns.serverAddress)
+                            put("server_port", bootstrapDns.serverPort)
+                        },
+                    )
+                }
+                put("final", bootstrapDns.tag)
+            }
+            putJsonObject("route") {
+                put("auto_detect_interface", true)
+                put("final", outboundTag)
+            }
+        }
+    }
+}
