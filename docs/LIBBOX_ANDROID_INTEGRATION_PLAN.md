@@ -113,9 +113,12 @@ The official libbox 1.14.10 release metadata advertises `minSdk 24`, `armeabi-v7
 
 - The WireGuard-to-sing-box stop bridge must be a lock-aware callback that does not call `VpnEngineArbiter.switchTo()` and does not reacquire `VpnEngineLock`.
 - A sing-box start entry point must be serialized with the same lock, but must not call `switchTo()` from inside `TunnelCoordinator.exclusively { ... }` because that would attempt to acquire the non-reentrant mutex twice.
-- Before adding a sing-box start API, refactor the ownership boundary so exactly one layer acquires the mutex and passes the protected operation through; do not work around this with a second mutex or fire-and-forget stop intents.
+- `VpnEngineArbiter.switchTo()` owns the mutex for callers outside the coordinator.
+- For a caller already inside `TunnelCoordinator.exclusively { ... }`, use the new `switchToLocked()` path; it deliberately does not reacquire the non-reentrant mutex.
+- The coordinator's `Exclusive.stopAll(source)` operation stops all active WireGuard tunnels within that same critical section, without taking the lock again.
+- The lock-aware arbiter path has regression tests for ordering, no nested lock acquisition, and fail-closed behavior when shutdown fails.
 
-This is a deliberate integration gate: the current `VpnEngineArbiter` is a useful primitive, but it is not yet a safe drop-in wrapper around the existing coordinator methods.
+This is still an integration gate, not a connected engine: no sing-box start entry point calls these APIs yet, and the WireGuard-to-sing-box callback remains the no-op binding until the actual service exists.
 
 
 ## sing-box 1.14.10 full-config schema findings (pinned source)
