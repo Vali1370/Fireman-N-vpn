@@ -249,8 +249,8 @@ The domain layer now has `SingBoxVpnConfigBuilder`, which assembles the top-leve
 
 - The TUN interface addresses, stack, route prefixes, exclusions, auto-route/strict-route flags, and DNS mode are explicit required platform inputs; the builder does not silently invent Android interface policy.
 - Bootstrap DNS must be supplied as an IPv4 or IPv6 literal, with a validated port and a tag distinct from the proxy outbound. This avoids a hostname resolver dependency loop while resolving a hostname-based proxy endpoint.
-- The DNS section uses the sing-box 1.14 tagged UDP server object and routes DNS through that explicitly selected bootstrap server.
-- The route final is the selected proxy outbound. No direct outbound or automatic direct fallback is added.
+- The DNS section uses two sing-box 1.14 tagged UDP servers at the same explicitly supplied numeric endpoint: a direct bootstrap resolver used only by `route.default_domain_resolver` for resolving the proxy endpoint, and an application DNS server whose `detour` is the selected proxy outbound.
+- Application DNS therefore follows the proxy path; the direct resolver is reserved for proxy-endpoint bootstrap and is not the DNS final. The route final is the selected proxy outbound. No direct outbound or automatic direct fallback is added.
 - Unit tests cover top-level structure, route final, TUN/DNS fields, invalid TUN inputs, hostname bootstrap rejection, and tag collision.
 
 **Important limits:** the current builder is source-schema-driven and has not been run through the exact libbox 1.14.10 parser. The sample TUN values in tests are test fixtures only; they are not approved production defaults. Android `PlatformInterface.OpenTun` must consume and reconcile these exact TUN options with `VpnService.Builder` before this config can be used. No service is wired to this builder, and no build or test run is claimed.
