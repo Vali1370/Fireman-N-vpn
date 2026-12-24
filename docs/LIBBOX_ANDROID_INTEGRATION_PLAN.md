@@ -262,3 +262,9 @@ The full-config builder now validates TUN interface addresses, route prefixes, a
 Regression tests were added for valid IPv6 bootstrap DNS, malformed IPv6/IPv4 literals, missing CIDR prefixes, out-of-range prefixes, and hostnames masquerading as CIDRs.
 
 Validation status: source and test changes were committed and read back from GitHub. The tests have **not** been executed, and no Gradle build or exact-libbox parser validation has been run. This remains input validation only; it does not establish that Android's eventual TUN policy is safe or production-ready.
+
+## Full-config protocol matrix regression coverage
+
+The full VPN config test suite now feeds representative VLESS, VMess, Shadowsocks, Trojan, Hysteria2, TUIC, SOCKS5, HTTP, and HTTPS share links through the profile factory and the complete TUN/DNS/route builder. For each profile it asserts the expected sing-box outbound type, exactly one outbound (no implicit direct fallback), the explicit IPv6 bootstrap DNS endpoint/port, and the application DNS detour through the selected proxy.
+
+Validation status: this is committed regression-test coverage only. The test suite has not been executed, and the exact libbox 1.14.10 parser has not validated these generated configurations. Passing these tests in a future local build will still not prove that every remote server's optional protocol features are compatible.
