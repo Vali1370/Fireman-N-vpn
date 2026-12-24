@@ -242,3 +242,15 @@ The published GitHub Release was checked through the official repository's Relea
 - Published Gradle coordinate: `com.github.singbox-libbox:libbox-android:1.14.10`.
 
 The release metadata is now independently confirmed from the official GitHub API. This does **not** mean the 120 MB AAR was downloaded, locally hashed, inspected, or resolved by Fireman VPN: the binary download endpoint was inaccessible to the available file-transfer path in this session. Keep the dependency gate closed until the actual artifact is downloaded and its digest and ABI contents are verified. The official repository is GPL-3.0; complete the distribution/license review before shipping a combined application.
+
+## Explicit full-config builder added (not yet parser-validated)
+
+The domain layer now has `SingBoxVpnConfigBuilder`, which assembles the top-level `inbounds`, `outbounds`, `dns`, and `route` sections around the existing validated proxy outbound.
+
+- The TUN interface addresses, stack, route prefixes, exclusions, auto-route/strict-route flags, and DNS mode are explicit required platform inputs; the builder does not silently invent Android interface policy.
+- Bootstrap DNS must be supplied as an IPv4 or IPv6 literal, with a validated port and a tag distinct from the proxy outbound. This avoids a hostname resolver dependency loop while resolving a hostname-based proxy endpoint.
+- The DNS section uses the sing-box 1.14 tagged UDP server object and routes DNS through that explicitly selected bootstrap server.
+- The route final is the selected proxy outbound. No direct outbound or automatic direct fallback is added.
+- Unit tests cover top-level structure, route final, TUN/DNS fields, invalid TUN inputs, hostname bootstrap rejection, and tag collision.
+
+**Important limits:** the current builder is source-schema-driven and has not been run through the exact libbox 1.14.10 parser. The sample TUN values in tests are test fixtures only; they are not approved production defaults. Android `PlatformInterface.OpenTun` must consume and reconcile these exact TUN options with `VpnService.Builder` before this config can be used. No service is wired to this builder, and no build or test run is claimed.
