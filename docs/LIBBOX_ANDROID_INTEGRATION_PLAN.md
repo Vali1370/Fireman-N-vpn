@@ -254,3 +254,11 @@ The domain layer now has `SingBoxVpnConfigBuilder`, which assembles the top-leve
 - Unit tests cover top-level structure, route final, TUN/DNS fields, invalid TUN inputs, hostname bootstrap rejection, and tag collision.
 
 **Important limits:** the current builder is source-schema-driven and has not been run through the exact libbox 1.14.10 parser. The sample TUN values in tests are test fixtures only; they are not approved production defaults. Android `PlatformInterface.OpenTun` must consume and reconcile these exact TUN options with `VpnService.Builder` before this config can be used. No service is wired to this builder, and no build or test run is claimed.
+
+## Numeric IP and CIDR validation hardening
+
+The full-config builder now validates TUN interface addresses, route prefixes, and route exclusions as numeric IP CIDRs before serializing them. It checks IPv4 octets, parses IPv6 literals without accepting hostnames, and enforces the family-specific prefix ranges (0–32 for IPv4 and 0–128 for IPv6). The bootstrap DNS validator now parses IPv6 literals instead of relying only on a character/count heuristic; IPv4 octets remain range-checked.
+
+Regression tests were added for valid IPv6 bootstrap DNS, malformed IPv6/IPv4 literals, missing CIDR prefixes, out-of-range prefixes, and hostnames masquerading as CIDRs.
+
+Validation status: source and test changes were committed and read back from GitHub. The tests have **not** been executed, and no Gradle build or exact-libbox parser validation has been run. This remains input validation only; it does not establish that Android's eventual TUN policy is safe or production-ready.
