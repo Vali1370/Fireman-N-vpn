@@ -64,6 +64,53 @@ class SingBoxVpnConfigBuilderTest {
     }
 
     @Test
+    fun assemblesFullVpnConfigForEverySupportedProxyProtocol() {
+        val vmessJson =
+            """{"add":"vmess.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","aid":"0","net":"tcp","tls":"tls","scy":"auto"}"""
+        val shadowsocksAuth = java.util.Base64.getEncoder().withoutPadding()
+            .encodeToString("aes-128-gcm:secret".toByteArray())
+        val profiles = listOf(
+            "vless://123e4567-e89b-12d3-a456-426614174000@vless.example:443?security=tls" to "vless",
+            "vmess://" + java.util.Base64.getEncoder().encodeToString(vmessJson.toByteArray()) to "vmess",
+            "ss://$shadowsocksAuth@ss.example:8388" to "shadowsocks",
+            "trojan://secret@trojan.example:443?sni=trojan.example" to "trojan",
+            "hysteria2://secret@hy2.example:443?sni=hy2.example" to "hysteria2",
+            "tuic://123e4567-e89b-12d3-a456-426614174000:secret@tuic.example:443" to "tuic",
+            "socks5://alice:secret@socks.example:1080" to "socks",
+            "http://alice:secret@http.example:8080" to "http",
+            "https://alice:secret@https.example:443" to "http",
+        )
+
+        profiles.forEach { (shareLink, expectedType) ->
+            val proxy = ProxyConnectionConfigFactory.from(shareLink)
+            val config = SingBoxVpnConfigBuilder.build(
+                proxy = proxy,
+                tun = tun,
+                bootstrapDns = SingBoxBootstrapDns("2001:4860:4860::8888", serverPort = 5353),
+            )
+            val outbounds = config.getValue("outbounds").jsonArray
+            assertEquals("Expected exactly one proxy outbound for $expectedType", 1, outbounds.size)
+            assertEquals(
+                "Unexpected outbound type for $expectedType",
+                expectedType,
+                outbounds.single().jsonObject.getValue("type").jsonPrimitive.content,
+            )
+            assertEquals(
+                "No direct fallback should be emitted for $expectedType",
+                1,
+                outbounds.size,
+            )
+            val dnsServers = config.getValue("dns").jsonObject.getValue("servers").jsonArray
+            assertEquals("2001:4860:4860::8888", dnsServers[0].jsonObject.getValue("server").jsonPrimitive.content)
+            assertEquals("5353", dnsServers[1].jsonObject.getValue("server_port").jsonPrimitive.content)
+            assertEquals(
+                "fireman-proxy",
+                dnsServers[1].jsonObject.getValue("detour").jsonPrimitive.content,
+            )
+        }
+    }
+
+    @Test
     fun acceptsValidIpv6BootstrapDnsAndRejectsMalformedIpLiterals() {
         assertEquals(
             "2001:4860:4860::8888",
