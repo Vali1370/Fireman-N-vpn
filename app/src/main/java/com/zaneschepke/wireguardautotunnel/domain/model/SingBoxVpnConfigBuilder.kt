@@ -1,5 +1,7 @@
 package com.zaneschepke.wireguardautotunnel.domain.model
 
+import java.net.Inet6Address
+import java.net.InetAddress
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
@@ -23,21 +25,46 @@ data class SingBoxTunConfig(
     val dnsMode: String,
 ) {
     init {
-        require(addresses.isNotEmpty() && addresses.all(String::isNotBlank)) {
-            "At least one valid TUN interface address is required"
+        require(addresses.isNotEmpty() && addresses.all(::isValidCidr)) {
+            "At least one valid TUN interface CIDR address is required"
         }
         require(stack in setOf("system", "gvisor", "mixed")) {
             "Unsupported sing-box TUN stack"
         }
-        require(routeAddresses.isNotEmpty() && routeAddresses.all(String::isNotBlank)) {
-            "At least one route address is required"
+        require(routeAddresses.isNotEmpty() && routeAddresses.all(::isValidCidr)) {
+            "At least one valid route CIDR is required"
         }
-        require(routeExcludeAddresses.all(String::isNotBlank)) {
-            "TUN route exclusions must not be blank"
+        require(routeExcludeAddresses.all(::isValidCidr)) {
+            "TUN route exclusions must be valid CIDR values"
         }
         require(dnsMode in setOf("disabled", "native", "hijack")) {
             "Unsupported sing-box TUN DNS mode"
         }
+    }
+
+    private fun isValidCidr(value: String): Boolean {
+        val parts = value.split('/')
+        if (parts.size != 2 || parts[0].isBlank()) return false
+        val prefix = parts[1].toIntOrNull() ?: return false
+        val address = parseNumericIp(parts[0]) ?: return false
+        val maxPrefix = if (address is Inet6Address) 128 else 32
+        return prefix in 0..maxPrefix
+    }
+
+    private fun parseNumericIp(value: String): InetAddress? {
+        if (value.contains(':')) {
+            if (!value.all { it in "0123456789abcdefABCDEF:." }) return null
+            return runCatching { InetAddress.getByName(value) }
+                .getOrNull()
+                ?.takeIf { it is Inet6Address }
+        }
+        val octets = value.split('.')
+        if (octets.size != 4 || octets.any { octet ->
+                octet.isEmpty() || !octet.all(Char::isDigit) ||
+                    octet.toIntOrNull()?.let { it in 0..255 } != true
+            }
+        ) return null
+        return runCatching { InetAddress.getByName(value) }.getOrNull()
     }
 }
 
@@ -60,13 +87,15 @@ data class SingBoxBootstrapDns(
 
     private fun isIpLiteral(value: String): Boolean {
         if (value.contains(':')) {
-            return value.all { it in "0123456789abcdefABCDEF:." } &&
-                value.count { it == ':' } >= 2
+            if (!value.all { it in "0123456789abcdefABCDEF:." }) return false
+            return runCatching { InetAddress.getByName(value) }
+                .getOrNull()
+                ?.let { it is Inet6Address } == true
         }
-        val parts = value.split('.')
-        return parts.size == 4 && parts.all { part ->
-            part.isNotEmpty() && part.all(Char::isDigit) &&
-                part.toIntOrNull()?.let { it in 0..255 } == true
+        val octets = value.split('.')
+        return octets.size == 4 && octets.all { octet ->
+            octet.isNotEmpty() && octet.all(Char::isDigit) &&
+                octet.toIntOrNull()?.let { it in 0..255 } == true
         }
     }
 }
