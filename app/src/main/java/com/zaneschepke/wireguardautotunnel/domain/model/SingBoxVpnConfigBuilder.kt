@@ -60,11 +60,14 @@ data class SingBoxTunConfig(
         }
         val octets = value.split('.')
         if (octets.size != 4 || octets.any { octet ->
-                octet.isEmpty() || !octet.all(Char::isDigit) ||
+                octet.isEmpty() ||
+                    !octet.all { it in '0'..'9' } ||
+                    (octet.length > 1 && octet.startsWith('0')) ||
                     octet.toIntOrNull()?.let { it in 0..255 } != true
             }
         ) return null
-        return runCatching { InetAddress.getByName(value) }.getOrNull()
+        val bytes = octets.map { it.toInt().toByte() }.toByteArray()
+        return runCatching { InetAddress.getByAddress(bytes) }.getOrNull()
     }
 }
 
@@ -93,10 +96,14 @@ data class SingBoxBootstrapDns(
                 ?.let { it is Inet6Address } == true
         }
         val octets = value.split('.')
-        return octets.size == 4 && octets.all { octet ->
-            octet.isNotEmpty() && octet.all(Char::isDigit) &&
-                octet.toIntOrNull()?.let { it in 0..255 } == true
-        }
+        if (octets.size != 4 || octets.any { octet ->
+                octet.isEmpty() ||
+                    !octet.all { it in '0'..'9' } ||
+                    (octet.length > 1 && octet.startsWith('0')) ||
+                    octet.toIntOrNull()?.let { it in 0..255 } != true
+            }
+        ) return false
+        return true
     }
 }
 
