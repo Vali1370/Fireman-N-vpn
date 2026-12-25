@@ -134,6 +134,20 @@ class SingBoxOutboundBuilderTest {
         assertThrows(IllegalArgumentException::class.java) {
             SingBoxOutboundBuilder.build(unknownTransport)
         }
+
+        val unsupportedProtocolTransport = ProxyConnectionConfigFactory.from(
+            "ss://YWVzLTI1Ni1nY206c2VjcmV0@ss.example:8388?type=ws",
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            SingBoxOutboundBuilder.build(unsupportedProtocolTransport)
+        }
+
+        val httpUpgrade = ProxyConnectionConfigFactory.from(
+            "vless://123e4567-e89b-12d3-a456-426614174000@edge.example:443?security=tls&type=httpupgrade&host=cdn.example&path=%2Fedge",
+        )
+        val httpUpgradeTransport = SingBoxOutboundBuilder.build(httpUpgrade).getValue("transport").jsonObject
+        assertEquals("cdn.example", httpUpgradeTransport.getValue("host").jsonPrimitive.content)
+        assertFalse(httpUpgradeTransport.containsKey("headers"))
     }
 
     @Test
