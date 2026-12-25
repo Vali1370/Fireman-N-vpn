@@ -351,3 +351,14 @@ A companion audit now records the exact 1.14.10 Android client source pin, libbo
 - [LIBBOX_1_14_10_ANDROID_API_AUDIT.md](LIBBOX_1_14_10_ANDROID_API_AUDIT.md)
 
 The audit explicitly distinguishes reference-source evidence from binary verification. The actual AAR-generated API signatures, dependency resolution, and Fireman compilation remain unverified. The reference implementation is GPL-licensed research material only; its source must not be copied into this repository without a deliberate license review.
+
+## uTLS fingerprint validation against the pinned schema
+
+The sing-box 1.14.10 option/tls.go source declares the outbound uTLS fingerprint enum. Fireman now normalizes supplied fingerprint names to lowercase, accepts only that exact enum (chrome_psk, chrome_psk_shuffle, chrome_padding_psk_shuffle, chrome_pq, chrome_pq_psk, chrome, firefox, edge, safari, 360, qq, ios, android, random, randomized), and rejects a fingerprint when TLS is disabled.
+
+Regression tests cover case normalization, an unsupported fingerprint, and a fingerprint supplied without TLS.
+
+Pinned source reference:
+- https://github.com/SagerNet/sing-box/blob/v1.14.10/option/tls.go
+
+Validation remains pending: source and test changes are committed/read-back only; JVM tests, Gradle build, exact libbox JSON parsing and device validation have not been run.
