@@ -13,17 +13,36 @@ class ProxyConnectionConfigFactoryTest {
     fun mapsVlessRealityAliasesIntoTypedFields() {
         val config = ProxyConnectionConfigFactory.from(
             "vless://123e4567-e89b-12d3-a456-426614174000@edge.example:443" +
-                "?security=reality&sni=front.example&pbk=pub&sid=abcd&fp=chrome&flow=xtls-rprx-vision&type=ws&path=%2Fedge&host=cdn.example",
+                "?security=reality&sni=front.example&pbk=jNXHt1yRo0vDuchQlIP6Z0ZvjT3KtzVI-T4E7RoLJS0&sid=abcd&fp=chrome&flow=xtls-rprx-vision&type=ws&path=%2Fedge&host=cdn.example",
         )
         assertEquals(ProxyProtocol.VLESS, config.protocol)
         assertEquals("123e4567-e89b-12d3-a456-426614174000", config.uuid)
         assertEquals("front.example", config.tlsServerName)
-        assertEquals("pub", config.realityPublicKey)
+        assertEquals("jNXHt1yRo0vDuchQlIP6Z0ZvjT3KtzVI-T4E7RoLJS0", config.realityPublicKey)
         assertEquals("abcd", config.realityShortId)
         assertEquals("chrome", config.fingerprint)
         assertEquals("ws", config.transportType)
         assertEquals("/edge", config.transportPath)
         assertTrue(config.tlsEnabled)
+    }
+
+    @Test
+    fun validatesRealityPublicKeyShortIdAndRequiredUtlsAgainstPinnedRuntime() {
+        val valid = "vless://123e4567-e89b-12d3-a456-426614174000@edge.example:443" +
+            "?security=reality&pbk=jNXHt1yRo0vDuchQlIP6Z0ZvjT3KtzVI-T4E7RoLJS0&sid=0123456789abcdef&fp=chrome"
+        assertEquals(ProxyProtocol.VLESS, ProxyConnectionConfigFactory.from(valid).protocol)
+
+        val invalidLinks = listOf(
+            valid.replace("pbk=jNXHt1yRo0vDuchQlIP6Z0ZvjT3KtzVI-T4E7RoLJS0", "pbk=pub"),
+            valid.replace("sid=0123456789abcdef", "sid=0123456789abcdef00"),
+            valid.replace("sid=0123456789abcdef", "sid=abc"),
+            valid.replace("&fp=chrome", ""),
+        )
+        invalidLinks.forEach { link ->
+            assertThrows(IllegalArgumentException::class.java) {
+                ProxyConnectionConfigFactory.from(link)
+            }
+        }
     }
 
     @Test
