@@ -181,7 +181,7 @@ object SingBoxVpnConfigBuilder {
             }
             putJsonObject("route") {
                 put("auto_detect_interface", true)
-                put("default_domain_resolver", bootstrapDns.tag)
+                putJsonObject("default_domain_resolver") { put("server", bootstrapDns.tag) }
                 put("final", outboundTag)
             }
         }
