@@ -392,7 +392,7 @@ Pinned source evidence:
 
 - `option/vless.go` at `v1.14.10`: VLESS outbound `Flow string`.
 - `protocol/vless/outbound.go` at `v1.14.10`: passes the configured flow to `vless.NewClient`.
-- `vless/client.go` in the sing-vmess dependency: `NewClient` accepts only empty or `xtls-rprx-vision`.
+- `go.mod` pins `github.com/sagernet/sing-vmess` to `v0.2.9-0.20261130040717-f97239c0f17e`; its `vless/client.go` at commit `f97239c0f17e` confirms `NewClient` accepts only empty or `xtls-rprx-vision`.
 - Official configuration reference: https://sing-box.sagernet.org/en/docs/configuration/outbound/vless/
 
 Regression coverage includes accepted Vision flow, rejection of unsupported VLESS flow, rejection of flow on a Trojan profile, and a direct-builder guard test. Tests have been authored but not executed.
