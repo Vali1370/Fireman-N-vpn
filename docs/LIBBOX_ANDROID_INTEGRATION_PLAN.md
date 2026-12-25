@@ -424,3 +424,12 @@ The GitHub Releases API for `singbox-libbox/libbox-android` tag `1.14.10` was in
 The release body identifies the upstream source as sing-box `v1.14.10` commit `b6687472371b340a3eb800beeba34d899c5df659`, and lists all four ABIs (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`) with minSdk 24. The release API also reports the source JAR asset at 132,309 bytes with SHA-256 `c9ac69de6c830756627ca5781c150d8b494fc621067bbfe982592e01b82f0906`.
 
 This is a release-metadata cross-check, not a local artifact verification: the AAR bytes have not yet been downloaded into the build environment, their checksum has not been recomputed locally, archive entries have not been inspected, and the generated Java API has not been inspected with `jar`/`javap`. Keep the artifact verification gate open until the committed script or an equivalent local command completes successfully.
+
+
+## License compatibility gate before adding libbox to an APK
+
+The pinned `singbox-libbox/libbox-android` release repository includes the GNU GPL version 3 license, while this Fireman repository currently carries an MIT license. This is a material distribution constraint, not a cosmetic NOTICE entry.
+
+Before adding the AAR as an app dependency or distributing an APK/AAB containing it, the project owner must decide whether to distribute the combined application under terms that satisfy the applicable GPLv3 obligations, including providing corresponding source and license notices to recipients. Do not assume the existing MIT license alone is sufficient, and do not silently relabel upstream libbox code as MIT. Keep the integration dependency out of the app until this compatibility decision and packaging/source-delivery plan are explicit.
+
+This note records the license texts present in the two repositories; it is not legal advice. Private local experimentation and public distribution can raise different practical obligations, so obtain qualified legal review before publishing binaries if the licensing outcome is uncertain.
