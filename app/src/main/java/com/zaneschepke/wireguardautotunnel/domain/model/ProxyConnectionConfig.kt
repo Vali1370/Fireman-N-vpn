@@ -81,7 +81,7 @@ object ProxyConnectionConfigFactory {
             else -> value("password")
         }
         val method = if (profile.protocol == ProxyProtocol.SHADOWSOCKS) {
-            required("Cipher method", "method").also { cipher ->
+            required("Cipher method", "method").lowercase().also { cipher ->
                 require(
                     cipher in setOf(
                         "none",
@@ -155,7 +155,7 @@ object ProxyConnectionConfigFactory {
         require(
             profile.protocol != ProxyProtocol.VMESS ||
                 vmessSecurity == null ||
-                vmessSecurity in setOf("auto", "none", "zero", "aes-128-gcm", "chacha20-poly1305"),
+                vmessSecurity in setOf("auto", "none", "zero", "aes-128-cfb", "aes-128-gcm", "chacha20-poly1305"),
         ) { "Unsupported VMess security method" }
 
         return ProxyConnectionConfig(
