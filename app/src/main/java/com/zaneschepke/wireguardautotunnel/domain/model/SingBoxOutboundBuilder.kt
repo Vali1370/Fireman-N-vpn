@@ -74,6 +74,9 @@ object SingBoxOutboundBuilder {
             }
 
             if (config.protocol == ProxyProtocol.HYSTERIA2 && !config.obfuscationType.isNullOrBlank()) {
+                require(config.obfuscationType in setOf("salamander", "gecko")) {
+                    "Unsupported Hysteria2 obfuscation type"
+                }
                 require(!config.obfuscationPassword.isNullOrBlank()) {
                     "Hysteria2 obfuscation password is required when obfuscation is enabled"
                 }
