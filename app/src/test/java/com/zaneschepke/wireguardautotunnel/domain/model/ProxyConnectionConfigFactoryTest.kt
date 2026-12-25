@@ -95,6 +95,46 @@ class ProxyConnectionConfigFactoryTest {
     }
 
     @Test
+    fun validatesVmessSecurityAgainstPinnedSingBoxOutboundEnum() {
+        fun link(security: String): String {
+            val json = """{"add":"vmess.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174001","aid":"0","scy":"$security"}"""
+            return "vmess://" + Base64.getEncoder().withoutPadding().encodeToString(json.toByteArray())
+        }
+
+        val accepted = ProxyConnectionConfigFactory.from(link("AES-128-CFB"))
+        assertEquals("aes-128-cfb", accepted.vmessSecurity)
+
+        listOf("made-up", "aes-128-ctr").forEach { security ->
+            assertThrows(IllegalArgumentException::class.java) {
+                ProxyConnectionConfigFactory.from(link(security))
+            }
+        }
+    }
+
+    @Test
+    fun validatesShadowsocksMethodsAgainstPinnedSingBoxOutboundEnum() {
+        val acceptedMethods = listOf(
+            "none",
+            "aes-128-gcm", "aes-192-gcm", "aes-256-gcm",
+            "chacha20-ietf-poly1305", "xchacha20-ietf-poly1305",
+            "2022-blake3-aes-128-gcm", "2022-blake3-aes-256-gcm",
+            "2022-blake3-chacha20-poly1305",
+            "aes-128-ctr", "aes-192-ctr", "aes-256-ctr",
+            "aes-128-cfb", "aes-192-cfb", "aes-256-cfb",
+            "rc4-md5", "chacha20-ietf", "xchacha20",
+        )
+        acceptedMethods.forEach { method ->
+            val auth = Base64.getEncoder().withoutPadding().encodeToString("$method:secret".toByteArray())
+            assertEquals(method, ProxyConnectionConfigFactory.from("ss://$auth@node.example:8388").method)
+        }
+
+        val invalidAuth = Base64.getEncoder().withoutPadding().encodeToString("not-a-cipher:secret".toByteArray())
+        assertThrows(IllegalArgumentException::class.java) {
+            ProxyConnectionConfigFactory.from("ss://$invalidAuth@node.example:8388")
+        }
+    }
+
+    @Test
     fun mapsTrojanPasswordAsWholeUserInfoEvenWhenItContainsColon() {
         val config = ProxyConnectionConfigFactory.from("trojan://part%3Asecret@node.example:443?sni=front.example")
         assertEquals("part:secret", config.password)
