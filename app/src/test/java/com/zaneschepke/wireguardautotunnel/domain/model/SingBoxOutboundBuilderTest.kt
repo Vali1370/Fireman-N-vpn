@@ -64,12 +64,14 @@ class SingBoxOutboundBuilderTest {
             )
         }
 
-        assertThrows(IllegalArgumentException::class.java) {
-            ProxyConnectionConfigFactory.from(
-                "vmess://" + java.util.Base64.getEncoder().encodeToString(
-                    """{"add":"vmess.example","port":"443","id":"vmess-id","scy":"not-a-cipher"}""".toByteArray(),
-                ),
-            )
+        listOf("not-a-cipher", "aes-128-ctr").forEach { unsupportedCipher ->
+            assertThrows(IllegalArgumentException::class.java) {
+                ProxyConnectionConfigFactory.from(
+                    "vmess://" + java.util.Base64.getEncoder().encodeToString(
+                        """{"add":"vmess.example","port":"443","id":"vmess-id","scy":"$unsupportedCipher"}""".toByteArray(),
+                    ),
+                )
+            }
         }
     }
 
