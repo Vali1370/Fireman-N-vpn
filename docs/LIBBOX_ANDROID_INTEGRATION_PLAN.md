@@ -382,3 +382,17 @@ Pinned source evidence:
 - https://github.com/SagerNet/sing-box/blob/v1.14.10/common/tls/reality_client.go
 
 Regression tests were added for a valid pinned-format key, malformed key, overlong/odd-length short IDs, and missing uTLS fingerprint. These tests have been authored but have not yet been executed; no build or CI pass is claimed.
+
+
+## Verified VLESS flow validation (sing-box v1.14.10)
+
+The VLESS outbound option exposes `flow` as a string, but the pinned runtime's VLESS client accepts only an empty value or `xtls-rprx-vision`; any other non-empty value returns an unsupported-flow error during outbound creation. Fireman now enforces that allowlist at import/config-factory time and again at outbound JSON construction, and rejects flow metadata on non-VLESS profiles.
+
+Pinned source evidence:
+
+- `option/vless.go` at `v1.14.10`: VLESS outbound `Flow string`.
+- `protocol/vless/outbound.go` at `v1.14.10`: passes the configured flow to `vless.NewClient`.
+- `vless/client.go` in the sing-vmess dependency: `NewClient` accepts only empty or `xtls-rprx-vision`.
+- Official configuration reference: https://sing-box.sagernet.org/en/docs/configuration/outbound/vless/
+
+Regression coverage includes accepted Vision flow, rejection of unsupported VLESS flow, rejection of flow on a Trojan profile, and a direct-builder guard test. Tests have been authored but not executed.
