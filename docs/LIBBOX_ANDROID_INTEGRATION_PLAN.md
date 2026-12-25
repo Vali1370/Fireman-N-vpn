@@ -309,3 +309,22 @@ Pinned source files reviewed:
 - https://github.com/SagerNet/sing-box/blob/v1.14.10/option/route.go
 
 Validation remains source-level only: the Kotlin tests have not yet run in CI, and the generated config has not been parsed by the official libbox 1.14.10 AAR.
+
+## Protocol-specific schema restrictions: additional audit
+
+A second pass over the exact 1.14.10 option structs also confirmed:
+
+- Shadowsocks exposes a fixed cipher enum. The profile factory now rejects cipher names outside that list before building an outbound.
+- Hysteria2 obfuscation accepts only `salamander` and `gecko`; unknown obfuscation types are rejected before JSON generation.
+- `V2RayTransportOptions` is present on VLESS, VMess and Trojan outbound structs, but not on Shadowsocks, Hysteria2, TUIC, SOCKS or HTTP. The builder now fails closed if a V2Ray transport is supplied for one of those unsupported outbound types.
+- HTTPUpgrade has a dedicated `host` field; WebSocket host metadata remains encoded in the `headers` map.
+
+Additional regression tests cover unsupported Shadowsocks ciphers, Hysteria2 obfuscation values, invalid transport/protocol combinations, and HTTPUpgrade host serialization.
+
+Pinned source references:
+- https://github.com/SagerNet/sing-box/blob/v1.14.10/option/shadowsocks.go
+- https://github.com/SagerNet/sing-box/blob/v1.14.10/option/hysteria2.go
+- https://github.com/SagerNet/sing-box/blob/v1.14.10/option/simple.go
+- https://github.com/SagerNet/sing-box/blob/v1.14.10/option/v2ray_transport.go
+
+These changes are source- and test-level only. The tests remain unexecuted, and the official AAR parser gate remains open.
