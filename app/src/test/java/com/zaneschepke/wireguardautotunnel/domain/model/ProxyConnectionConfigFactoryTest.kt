@@ -28,10 +28,10 @@ class ProxyConnectionConfigFactoryTest {
 
     @Test
     fun mapsVmessFieldsAndAlterId() {
-        val json = """{"add":"vmess.example","port":"443","id":"vmess-id","aid":"2","net":"ws","tls":"tls","path":"/v"}"""
+        val json = """{"add":"vmess.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174001","aid":"2","net":"ws","tls":"tls","path":"/v"}"""
         val link = "vmess://" + Base64.getEncoder().withoutPadding().encodeToString(json.toByteArray())
         val config = ProxyConnectionConfigFactory.from(link)
-        assertEquals("vmess-id", config.uuid)
+        assertEquals("123e4567-e89b-12d3-a456-426614174001", config.uuid)
         assertEquals(2, config.vmessAlterId)
         assertEquals("ws", config.transportType)
         assertEquals("/v", config.transportPath)
@@ -55,6 +55,22 @@ class ProxyConnectionConfigFactoryTest {
         }
         assertThrows(IllegalArgumentException::class.java) {
             ProxyConnectionConfigFactory.from("tuic://user-id@node.example:443")
+        }
+    }
+
+    @Test
+    fun rejectsMalformedUuidForVlessVmessAndTuic() {
+        val invalidLinks = listOf(
+            "vless://not-a-uuid@node.example:443",
+            "tuic://not-a-uuid:secret@node.example:443",
+            "vmess://" + Base64.getEncoder().encodeToString(
+                """{"add":"vmess.example","port":"443","id":"not-a-uuid","aid":"0"}""".toByteArray(),
+            ),
+        )
+        invalidLinks.forEach { link ->
+            assertThrows(IllegalArgumentException::class.java) {
+                ProxyConnectionConfigFactory.from(link)
+            }
         }
     }
 
