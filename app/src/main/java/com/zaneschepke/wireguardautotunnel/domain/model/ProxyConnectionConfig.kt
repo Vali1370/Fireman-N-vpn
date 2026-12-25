@@ -125,6 +125,11 @@ object ProxyConnectionConfigFactory {
             "A uTLS fingerprint requires TLS to be enabled"
         }
 
+        val flow = value("flow")?.lowercase()
+        require(flow == null || (profile.protocol == ProxyProtocol.VLESS && flow == "xtls-rprx-vision")) {
+            "Unsupported flow for ${profile.protocol}"
+        }
+
         val realityPublicKey = value("pbk", "public_key")
         val realityShortId = value("sid", "short_id")
         if (profile.protocol == ProxyProtocol.VLESS && tlsMode == "reality") {
@@ -168,7 +173,7 @@ object ProxyConnectionConfigFactory {
             realityPublicKey = realityPublicKey,
             realityShortId = realityShortId,
             fingerprint = fingerprint,
-            flow = value("flow"),
+            flow = flow,
             transportType = value("type", "net", "network"),
             transportPath = value("path"),
             transportHost = value("host"),
