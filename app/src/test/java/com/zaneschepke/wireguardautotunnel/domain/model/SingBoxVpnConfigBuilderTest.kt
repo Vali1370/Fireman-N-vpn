@@ -57,7 +57,7 @@ class SingBoxVpnConfigBuilderTest {
         assertEquals("fireman-proxy", proxyDnsServer.getValue("detour").jsonPrimitive.content)
 
         val route = config.getValue("route").jsonObject
-        assertEquals("fireman-bootstrap-dns", route.getValue("default_domain_resolver").jsonPrimitive.content)
+        assertEquals("fireman-bootstrap-dns", route.getValue("default_domain_resolver").jsonObject.getValue("server").jsonPrimitive.content)
         assertEquals("fireman-proxy", route.getValue("final").jsonPrimitive.content)
         assertTrue(route.getValue("auto_detect_interface").jsonPrimitive.content.toBoolean())
         assertFalse(config.containsKey("experimental"))
