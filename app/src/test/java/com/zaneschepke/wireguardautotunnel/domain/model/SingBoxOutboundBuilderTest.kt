@@ -103,6 +103,19 @@ class SingBoxOutboundBuilderTest {
         val ssOutbound = SingBoxOutboundBuilder.build(shadowsocks)
         assertEquals("shadowsocks", ssOutbound.getValue("type").jsonPrimitive.content)
         assertEquals("aes-128-gcm", ssOutbound.getValue("method").jsonPrimitive.content)
+
+        val invalidCipher = java.util.Base64.getEncoder().withoutPadding()
+            .encodeToString("not-a-cipher:secret".toByteArray())
+        assertThrows(IllegalArgumentException::class.java) {
+            ProxyConnectionConfigFactory.from("ss://$invalidCipher@ss.example:8388")
+        }
+
+        val invalidObfs = ProxyConnectionConfigFactory.from(
+            "hysteria2://secret@hy.example:443?obfs=unknown&obfs-password=mask",
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            SingBoxOutboundBuilder.build(invalidObfs)
+        }
     }
 
     @Test
