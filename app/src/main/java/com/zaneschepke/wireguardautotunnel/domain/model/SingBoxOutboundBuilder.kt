@@ -38,7 +38,10 @@ object SingBoxOutboundBuilder {
             when (config.protocol) {
                 ProxyProtocol.VLESS -> {
                     put("uuid", config.uuid ?: error("VLESS UUID is missing"))
-                    config.flow?.let { put("flow", it) }
+                    config.flow?.let { flow ->
+                        require(flow == "xtls-rprx-vision") { "Unsupported VLESS flow" }
+                        put("flow", flow)
+                    }
                 }
                 ProxyProtocol.VMESS -> {
                     put("uuid", config.uuid ?: error("VMess UUID is missing"))
