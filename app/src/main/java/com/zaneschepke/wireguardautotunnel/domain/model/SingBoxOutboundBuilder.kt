@@ -128,6 +128,10 @@ object SingBoxOutboundBuilder {
 
     private fun buildTransport(config: ProxyConnectionConfig): JsonObject? {
         val rawType = config.transportType?.lowercase()?.trim() ?: return null
+        if (rawType.isEmpty() || rawType in setOf("tcp", "raw", "none")) return null
+        require(config.protocol in setOf(ProxyProtocol.VLESS, ProxyProtocol.VMESS, ProxyProtocol.TROJAN)) {
+            "V2Ray transport is not supported for ${config.protocol}"
+        }
         val type = when (rawType) {
             "", "tcp", "raw", "none" -> return null
             "ws", "websocket" -> "ws"
@@ -140,11 +144,15 @@ object SingBoxOutboundBuilder {
         return buildJsonObject {
             put("type", type)
             when (type) {
-                "ws", "httpupgrade" -> {
+                "ws" -> {
                     config.transportPath?.let { put("path", it) }
                     config.transportHost?.let { host ->
                         putJsonObject("headers") { put("Host", host) }
                     }
+                }
+                "httpupgrade" -> {
+                    config.transportPath?.let { put("path", it) }
+                    config.transportHost?.let { put("host", it) }
                 }
                 "http" -> {
                     config.transportPath?.let { put("path", it) }
