@@ -1,5 +1,7 @@
 package com.zaneschepke.wireguardautotunnel.domain.model
 
+import java.util.Base64
+
 /**
  * Validated, in-memory connection input for a future proxy engine adapter.
  *
@@ -123,6 +125,25 @@ object ProxyConnectionConfigFactory {
             "A uTLS fingerprint requires TLS to be enabled"
         }
 
+        val realityPublicKey = value("pbk", "public_key")
+        val realityShortId = value("sid", "short_id")
+        if (profile.protocol == ProxyProtocol.VLESS && tlsMode == "reality") {
+            require(fingerprint != null) { "REALITY requires an explicit uTLS fingerprint" }
+            require(realityPublicKey != null && realityPublicKey.matches(Regex("^[A-Za-z0-9_-]{43}$"))) {
+                "REALITY public key must be an unpadded Base64URL-encoded 32-byte key"
+            }
+            val decodedPublicKey = runCatching {
+                Base64.getUrlDecoder().decode(realityPublicKey)
+            }.getOrNull()
+            require(decodedPublicKey?.size == 32) { "REALITY public key must decode to exactly 32 bytes" }
+            require(
+                realityShortId == null ||
+                    (realityShortId.length <= 16 &&
+                        realityShortId.length % 2 == 0 &&
+                        realityShortId.all { it in "0123456789abcdefABCDEF" }),
+            ) { "REALITY short ID must contain 0 to 16 hexadecimal characters in byte pairs" }
+        }
+
         val alterId = value("aid", "alterid")?.toIntOrNull()
         require(value("aid", "alterid") == null || alterId != null) { "VMess alterId must be a number" }
         val vmessSecurity = value("scy", "security")?.lowercase()
@@ -144,8 +165,8 @@ object ProxyConnectionConfigFactory {
             tlsMode = tlsMode,
             tlsServerName = value("sni", "servername", "server_name"),
             alpn = value("alpn")?.split(',')?.map(String::trim)?.filter(String::isNotEmpty).orEmpty(),
-            realityPublicKey = value("pbk", "public_key"),
-            realityShortId = value("sid", "short_id"),
+            realityPublicKey = realityPublicKey,
+            realityShortId = realityShortId,
             fingerprint = fingerprint,
             flow = value("flow"),
             transportType = value("type", "net", "network"),
