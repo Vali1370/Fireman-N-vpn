@@ -413,3 +413,14 @@ Pinned source references:
 - https://github.com/SagerNet/sing-box/blob/v1.14.10/protocol/vmess/outbound.go
 
 Regression tests now exercise every Shadowsocks outbound enum value, reject an unknown Shadowsocks method, accept VMess AES-128-CFB with case normalization, and reject unsupported VMess security values. Tests have been authored but not executed; CI/build status is not claimed.
+
+
+## Official 1.14.10 release metadata cross-check
+
+The GitHub Releases API for `singbox-libbox/libbox-android` tag `1.14.10` was independently queried. It reports the `libbox.aar` asset (asset ID `911509392`) at exactly 120,030,612 bytes with the SHA-256 digest already pinned by this repository:
+
+`f5cc11c29327651560d78cb1d70d46625d9da042c72099148e97b1215eca0fa7`
+
+The release body identifies the upstream source as sing-box `v1.14.10` commit `b6687472371b340a3eb800beeba34d899c5df659`, and lists all four ABIs (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`) with minSdk 24. The release API also reports the source JAR asset at 132,309 bytes with SHA-256 `c9ac69de6c830756627ca5781c150d8b494fc621067bbfe982592e01b82f0906`.
+
+This is a release-metadata cross-check, not a local artifact verification: the AAR bytes have not yet been downloaded into the build environment, their checksum has not been recomputed locally, archive entries have not been inspected, and the generated Java API has not been inspected with `jar`/`javap`. Keep the artifact verification gate open until the committed script or an equivalent local command completes successfully.
