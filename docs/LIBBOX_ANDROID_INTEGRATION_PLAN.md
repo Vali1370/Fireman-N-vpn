@@ -328,3 +328,17 @@ Pinned source references:
 - https://github.com/SagerNet/sing-box/blob/v1.14.10/option/v2ray_transport.go
 
 These changes are source- and test-level only. The tests remain unexecuted, and the official AAR parser gate remains open.
+
+## Pinned libbox artifact integrity gate
+
+The official Android libbox repository has published a newer `1.14.11` release (2026-12-24). Fireman remains deliberately pinned to `1.14.10` for the moment because the current JSON builder audit and protocol regression expectations are pinned to the matching sing-box `v1.14.10` option schema. Do not silently bump the binary independently of the schema audit.
+
+A reusable manual verifier was added at `scripts/verify-libbox-aar.sh`. It downloads the official `1.14.10` AAR into a temporary directory, checks the release-published SHA-256 digest, and asserts that native `libbox.so` entries exist for `arm64-v8a`, `armeabi-v7a`, `x86_64`, and `x86`. It removes the downloaded archive on exit and does not commit the 120 MB binary.
+
+The `libbox_artifact_audit` job in `.github/workflows/pr.yml` is intentionally manual-only (`workflow_dispatch`) so ordinary pull requests do not download a 120 MB artifact. Run the workflow manually to execute this artifact integrity gate.
+
+Important scope: this verifies the downloaded artifact checksum and expected archive ABI entries only. It does not validate Java API signatures, parse Fireman's generated JSON, resolve the Gradle dependency, or prove an Android build. Those remain separate gates before enabling the real sing-box service.
+
+Official release metadata:
+- 1.14.10: https://github.com/singbox-libbox/libbox-android/releases/tag/1.14.10
+- 1.14.11: https://github.com/singbox-libbox/libbox-android/releases/tag/1.14.11
