@@ -39,6 +39,8 @@ class ProxyConnectionConfig internal constructor(
 
 /** Converts imported links into validated protocol-neutral connection inputs. */
 object ProxyConnectionConfigFactory {
+    private val UUID_PATTERN =
+        Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
     fun from(link: String): ProxyConnectionConfig =
         from(ProxyShareLinkParser.parse(link))
 
@@ -59,6 +61,12 @@ object ProxyConnectionConfigFactory {
             ProxyProtocol.TUIC -> required("UUID", "uuid", "id")
             else -> value("uuid", "id")
         }
+        if (profile.protocol in setOf(ProxyProtocol.VLESS, ProxyProtocol.VMESS, ProxyProtocol.TUIC)) {
+            require(uuid != null && UUID_PATTERN.matches(uuid)) {
+                "A valid UUID is required for ${profile.protocol}"
+            }
+        }
+
         val password = when (profile.protocol) {
             ProxyProtocol.SHADOWSOCKS -> required("Password", "password")
             ProxyProtocol.TROJAN, ProxyProtocol.HYSTERIA2, ProxyProtocol.TUIC ->
