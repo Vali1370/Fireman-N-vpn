@@ -32,7 +32,7 @@ class SingBoxOutboundBuilderTest {
     fun buildsVmessWithAeadDefaultsAndTls() {
         val config = ProxyConnectionConfigFactory.from(
             "vmess://" + java.util.Base64.getEncoder().encodeToString(
-                """{"add":"vmess.example","port":"443","id":"vmess-id","aid":"0","net":"tcp","tls":"tls","scy":"auto"}""".toByteArray(),
+                """{"add":"vmess.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174001","aid":"0","net":"tcp","tls":"tls","scy":"auto"}""".toByteArray(),
             ),
         )
         val outbound = SingBoxOutboundBuilder.build(config)
@@ -46,7 +46,7 @@ class SingBoxOutboundBuilderTest {
     fun keepsVmessCipherSecuritySeparateFromTlsMode() {
         val config = ProxyConnectionConfigFactory.from(
             "vmess://" + java.util.Base64.getEncoder().encodeToString(
-                """{"add":"vmess.example","port":"443","id":"vmess-id","tls":"tls","security":"aes-128-gcm"}""".toByteArray(),
+                """{"add":"vmess.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174001","tls":"tls","security":"aes-128-gcm"}""".toByteArray(),
             ),
         )
         val outbound = SingBoxOutboundBuilder.build(config)
@@ -59,7 +59,7 @@ class SingBoxOutboundBuilderTest {
         assertThrows(IllegalArgumentException::class.java) {
             ProxyConnectionConfigFactory.from(
                 "vmess://" + java.util.Base64.getEncoder().encodeToString(
-                    """{"add":"vmess.example","port":"443","id":"vmess-id","tls":"reality"}""".toByteArray(),
+                    """{"add":"vmess.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174001","tls":"reality"}""".toByteArray(),
                 ),
             )
         }
@@ -68,7 +68,7 @@ class SingBoxOutboundBuilderTest {
             assertThrows(IllegalArgumentException::class.java) {
                 ProxyConnectionConfigFactory.from(
                     "vmess://" + java.util.Base64.getEncoder().encodeToString(
-                        """{"add":"vmess.example","port":"443","id":"vmess-id","scy":"$unsupportedCipher"}""".toByteArray(),
+                        """{"add":"vmess.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174001","scy":"$unsupportedCipher"}""".toByteArray(),
                     ),
                 )
             }
@@ -78,11 +78,11 @@ class SingBoxOutboundBuilderTest {
     @Test
     fun buildsTuicAndMapsUuidPasswordAndCongestion() {
         val config = ProxyConnectionConfigFactory.from(
-            "tuic://user-id:secret@tuic.example:443?congestion_control=bbr",
+            "tuic://123e4567-e89b-12d3-a456-426614174002:secret@tuic.example:443?congestion_control=bbr",
         )
         val outbound = SingBoxOutboundBuilder.build(config)
         assertEquals("tuic", outbound.getValue("type").jsonPrimitive.content)
-        assertEquals("user-id", outbound.getValue("uuid").jsonPrimitive.content)
+        assertEquals("123e4567-e89b-12d3-a456-426614174002", outbound.getValue("uuid").jsonPrimitive.content)
         assertEquals("secret", outbound.getValue("password").jsonPrimitive.content)
         assertEquals("bbr", outbound.getValue("congestion_control").jsonPrimitive.content)
         assertTrue(outbound.containsKey("tls"))
@@ -135,14 +135,14 @@ class SingBoxOutboundBuilderTest {
     @Test
     fun rejectsMissingRealityKeyAndUnknownTransport() {
         val missingReality = ProxyConnectionConfigFactory.from(
-            "vless://user-id@edge.example:443?security=reality&sid=abcd",
+            "vless://123e4567-e89b-12d3-a456-426614174003@edge.example:443?security=reality&sid=abcd",
         )
         assertThrows(IllegalArgumentException::class.java) {
             SingBoxOutboundBuilder.build(missingReality)
         }
 
         val unknownTransport = ProxyConnectionConfigFactory.from(
-            "vless://user-id@edge.example:443?security=tls&type=kcp",
+            "vless://123e4567-e89b-12d3-a456-426614174003@edge.example:443?security=tls&type=kcp",
         )
         assertThrows(IllegalArgumentException::class.java) {
             SingBoxOutboundBuilder.build(unknownTransport)
@@ -166,7 +166,7 @@ class SingBoxOutboundBuilderTest {
     @Test
     fun rejectsInvalidRealityShortIdAndUnsupportedCongestionControl() {
         val badReality = ProxyConnectionConfigFactory.from(
-            "vless://user-id@edge.example:443?security=reality&pbk=public&sid=not-hex",
+            "vless://123e4567-e89b-12d3-a456-426614174003@edge.example:443?security=reality&pbk=public&sid=not-hex",
         )
         assertThrows(IllegalArgumentException::class.java) {
             SingBoxOutboundBuilder.build(badReality)
