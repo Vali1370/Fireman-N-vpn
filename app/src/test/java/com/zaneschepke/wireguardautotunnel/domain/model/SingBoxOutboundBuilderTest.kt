@@ -14,7 +14,7 @@ class SingBoxOutboundBuilderTest {
     fun buildsVlessRealityTlsAndWebsocketOutbound() {
         val profile = ProxyConnectionConfigFactory.from(
             "vless://123e4567-e89b-12d3-a456-426614174000@edge.example:443" +
-                "?security=reality&sni=front.example&pbk=public-key&sid=abcd&fp=chrome" +
+                "?security=reality&sni=front.example&pbk=jNXHt1yRo0vDuchQlIP6Z0ZvjT3KtzVI-T4E7RoLJS0&sid=abcd&fp=chrome" +
                 "&type=ws&path=%2Fedge&host=cdn.example",
         )
         val outbound = SingBoxOutboundBuilder.build(profile).jsonObject
@@ -23,9 +23,20 @@ class SingBoxOutboundBuilderTest {
         val tls = outbound.getValue("tls").jsonObject
         assertEquals("front.example", tls.getValue("server_name").jsonPrimitive.content)
         assertTrue(tls.getValue("reality").jsonObject.getValue("enabled").jsonPrimitive.content.toBoolean())
-        assertEquals("public-key", tls.getValue("reality").jsonObject.getValue("public_key").jsonPrimitive.content)
+        assertEquals("jNXHt1yRo0vDuchQlIP6Z0ZvjT3KtzVI-T4E7RoLJS0", tls.getValue("reality").jsonObject.getValue("public_key").jsonPrimitive.content)
         assertEquals("ws", outbound.getValue("transport").jsonObject.getValue("type").jsonPrimitive.content)
         assertEquals("/edge", outbound.getValue("transport").jsonObject.getValue("path").jsonPrimitive.content)
+    }
+
+    @Test
+    fun rejectsUnsupportedFlowEvenWhenConfigIsConstructedDirectly() {
+        val valid = ProxyConnectionConfigFactory.from(
+            "vless://123e4567-e89b-12d3-a456-426614174000@edge.example:443?security=tls",
+        )
+        val invalid = valid.copy(flow = "xtls-rprx-direct")
+        assertThrows(IllegalArgumentException::class.java) {
+            SingBoxOutboundBuilder.build(invalid)
+        }
     }
 
     @Test
