@@ -27,6 +27,24 @@ class ProxyConnectionConfigFactoryTest {
     }
 
     @Test
+    fun validatesVlessFlowAgainstPinnedSingBoxEnum() {
+        val valid = ProxyConnectionConfigFactory.from(
+            "vless://123e4567-e89b-12d3-a456-426614174000@edge.example:443?security=tls&flow=xtls-rprx-vision",
+        )
+        assertEquals("xtls-rprx-vision", valid.flow)
+
+        val invalidLinks = listOf(
+            "vless://123e4567-e89b-12d3-a456-426614174000@edge.example:443?security=tls&flow=xtls-rprx-direct",
+            "trojan://secret@edge.example:443?flow=xtls-rprx-vision",
+        )
+        invalidLinks.forEach { link ->
+            assertThrows(IllegalArgumentException::class.java) {
+                ProxyConnectionConfigFactory.from(link)
+            }
+        }
+    }
+
+    @Test
     fun validatesRealityPublicKeyShortIdAndRequiredUtlsAgainstPinnedRuntime() {
         val valid = "vless://123e4567-e89b-12d3-a456-426614174000@edge.example:443" +
             "?security=reality&pbk=jNXHt1yRo0vDuchQlIP6Z0ZvjT3KtzVI-T4E7RoLJS0&sid=0123456789abcdef&fp=chrome"
