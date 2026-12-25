@@ -27,6 +27,25 @@ class ProxyConnectionConfigFactoryTest {
     }
 
     @Test
+    fun validatesUtlsFingerprintAgainstPinnedSingBoxEnum() {
+        val accepted = ProxyConnectionConfigFactory.from(
+            "vless://123e4567-e89b-12d3-a456-426614174000@edge.example:443?security=tls&fp=CHROME",
+        )
+        assertEquals("chrome", accepted.fingerprint)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            ProxyConnectionConfigFactory.from(
+                "vless://123e4567-e89b-12d3-a456-426614174000@edge.example:443?security=tls&fp=made-up",
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ProxyConnectionConfigFactory.from(
+                "vless://123e4567-e89b-12d3-a456-426614174000@edge.example:443?fp=chrome",
+            )
+        }
+    }
+
+    @Test
     fun mapsVmessFieldsAndAlterId() {
         val json = """{"add":"vmess.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174001","aid":"2","net":"ws","tls":"tls","path":"/v"}"""
         val link = "vmess://" + Base64.getEncoder().withoutPadding().encodeToString(json.toByteArray())
