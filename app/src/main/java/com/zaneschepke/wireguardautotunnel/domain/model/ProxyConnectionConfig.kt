@@ -39,6 +39,11 @@ class ProxyConnectionConfig internal constructor(
 
 /** Converts imported links into validated protocol-neutral connection inputs. */
 object ProxyConnectionConfigFactory {
+    private val UTLS_FINGERPRINTS = setOf(
+        "chrome_psk", "chrome_psk_shuffle", "chrome_padding_psk_shuffle",
+        "chrome_pq", "chrome_pq_psk", "chrome", "firefox", "edge", "safari",
+        "360", "qq", "ios", "android", "random", "randomized",
+    )
     private val UUID_PATTERN =
         Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
     fun from(link: String): ProxyConnectionConfig =
@@ -110,6 +115,14 @@ object ProxyConnectionConfigFactory {
             ProxyProtocol.TROJAN, ProxyProtocol.HYSTERIA2, ProxyProtocol.TUIC, ProxyProtocol.HTTPS -> true
             else -> tlsMode != null && tlsMode !in setOf("none", "false", "0")
         }
+        val fingerprint = value("fp", "fingerprint")?.lowercase()
+        require(fingerprint == null || fingerprint in UTLS_FINGERPRINTS) {
+            "Unsupported uTLS fingerprint"
+        }
+        require(fingerprint == null || tlsEnabled) {
+            "A uTLS fingerprint requires TLS to be enabled"
+        }
+
         val alterId = value("aid", "alterid")?.toIntOrNull()
         require(value("aid", "alterid") == null || alterId != null) { "VMess alterId must be a number" }
         val vmessSecurity = value("scy", "security")?.lowercase()
@@ -133,7 +146,7 @@ object ProxyConnectionConfigFactory {
             alpn = value("alpn")?.split(',')?.map(String::trim)?.filter(String::isNotEmpty).orEmpty(),
             realityPublicKey = value("pbk", "public_key"),
             realityShortId = value("sid", "short_id"),
-            fingerprint = value("fp", "fingerprint"),
+            fingerprint = fingerprint,
             flow = value("flow"),
             transportType = value("type", "net", "network"),
             transportPath = value("path"),
