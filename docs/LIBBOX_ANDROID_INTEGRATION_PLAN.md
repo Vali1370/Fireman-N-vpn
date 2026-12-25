@@ -362,3 +362,23 @@ Pinned source reference:
 - https://github.com/SagerNet/sing-box/blob/v1.14.10/option/tls.go
 
 Validation remains pending: source and test changes are committed/read-back only; JVM tests, Gradle build, exact libbox JSON parsing and device validation have not been run.
+
+
+## Verified VLESS REALITY client input validation (sing-box v1.14.10)
+
+The import/config factory now validates REALITY inputs before they reach the outbound JSON builder:
+
+- REALITY is accepted only for VLESS with `security=reality`; VMess REALITY remains rejected.
+- An explicit supported uTLS fingerprint is required. The pinned runtime rejects a REALITY client unless `tls.utls.enabled` is true.
+- The public key must be unpadded Base64URL, decode successfully, and contain exactly 32 bytes (X25519 public key).
+- The short ID may be empty, or contain an even number of hexadecimal characters up to 16 characters (8 bytes). The runtime decodes it into an 8-byte buffer and rejects invalid hex or values longer than 8 decoded bytes.
+- The original key and short ID remain secret-bearing configuration values; do not log them.
+
+Pinned source evidence:
+
+- `option/tls.go` at `v1.14.10`: `OutboundRealityOptions` and `OutboundUTLSOptions`.
+- `common/tls/reality_client.go` at `v1.14.10`: requires enabled uTLS, decodes `public_key` with `base64.RawURLEncoding`, requires 32 decoded bytes, and hex-decodes `short_id` into an 8-byte array.
+- https://github.com/SagerNet/sing-box/blob/v1.14.10/option/tls.go
+- https://github.com/SagerNet/sing-box/blob/v1.14.10/common/tls/reality_client.go
+
+Regression tests were added for a valid pinned-format key, malformed key, overlong/odd-length short IDs, and missing uTLS fingerprint. These tests have been authored but have not yet been executed; no build or CI pass is claimed.
