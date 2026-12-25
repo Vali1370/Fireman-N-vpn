@@ -282,3 +282,30 @@ These are source and test changes only. The Gradle tests and Android build have 
 The builder regression suite now explicitly covers rejection of ambiguous leading-zero IPv4 octets and non-ASCII Unicode digits in both TUN CIDR inputs and bootstrap DNS addresses. It also checks invalid bootstrap DNS ports below 1 and above 65535, alongside malformed/out-of-range IPv4 values.
 
 Validation status is unchanged: these cases are committed as tests but have not been executed by Gradle or CI. They do not replace runtime parsing with the pinned libbox 1.14.10 artifact.
+
+
+## sing-box 1.14.10 outbound schema audit refinements
+
+A follow-up review of the pinned Go option structs found several protocol-specific constraints that are now reflected in the domain builders:
+
+- VMess cipher values are restricted to the 1.14.10 outbound enum: `auto`, `none`, `zero`, `aes-128-gcm`, and `chacha20-poly1305`. The previously accepted `aes-128-ctr` value is not present in that version's `VMessOutboundOptions.Security` enum and is now rejected before JSON generation.
+- V2Ray transport is emitted only for VLESS, VMess, and Trojan, which expose the `Transport` field in their 1.14.10 outbound option structs. Unsupported transport use on Shadowsocks, Hysteria2, TUIC, SOCKS, and HTTP profiles now fails closed instead of emitting an unknown field.
+- HTTPUpgrade maps its host to the dedicated `host` property; WebSocket continues to use the `headers.Host` map.
+- Shadowsocks cipher names are checked against the exact 1.14.10 outbound enum before serialization.
+- Hysteria2 obfuscation type is restricted to the schema-supported `salamander` and `gecko` values.
+
+The route-level `default_domain_resolver` accepts a shorthand server-tag string in 1.14.10 through its custom JSON decoder. Fireman now emits the explicit object form `{"server":"fireman-bootstrap-dns"}` to make the selected resolver unambiguous in the generated document; this is a clarity choice, not a correction of an invalid shorthand.
+
+Regression tests were extended for unsupported VMess cipher, unsupported transport/protocol combinations, HTTPUpgrade host mapping, unsupported Shadowsocks ciphers, and invalid Hysteria2 obfuscation types.
+
+Pinned source files reviewed:
+- https://github.com/SagerNet/sing-box/blob/v1.14.10/option/vmess.go
+- https://github.com/SagerNet/sing-box/blob/v1.14.10/option/vless.go
+- https://github.com/SagerNet/sing-box/blob/v1.14.10/option/trojan.go
+- https://github.com/SagerNet/sing-box/blob/v1.14.10/option/shadowsocks.go
+- https://github.com/SagerNet/sing-box/blob/v1.14.10/option/hysteria2.go
+- https://github.com/SagerNet/sing-box/blob/v1.14.10/option/tuic.go
+- https://github.com/SagerNet/sing-box/blob/v1.14.10/option/v2ray_transport.go
+- https://github.com/SagerNet/sing-box/blob/v1.14.10/option/route.go
+
+Validation remains source-level only: the Kotlin tests have not yet run in CI, and the generated config has not been parsed by the official libbox 1.14.10 AAR.
