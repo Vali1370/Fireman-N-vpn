@@ -342,3 +342,12 @@ Important scope: this verifies the downloaded artifact checksum and expected arc
 Official release metadata:
 - 1.14.10: https://github.com/singbox-libbox/libbox-android/releases/tag/1.14.10
 - 1.14.11: https://github.com/singbox-libbox/libbox-android/releases/tag/1.14.11
+
+
+## Pinned Android API/lifecycle audit
+
+A companion audit now records the exact 1.14.10 Android client source pin, libbox entry points, the complete observed `PlatformInterface` callback surface, Android TUN option forwarding, manifest considerations, and the required awaitable shutdown order:
+
+- [LIBBOX_1_14_10_ANDROID_API_AUDIT.md](LIBBOX_1_14_10_ANDROID_API_AUDIT.md)
+
+The audit explicitly distinguishes reference-source evidence from binary verification. The actual AAR-generated API signatures, dependency resolution, and Fireman compilation remain unverified. The reference implementation is GPL-licensed research material only; its source must not be copied into this repository without a deliberate license review.
