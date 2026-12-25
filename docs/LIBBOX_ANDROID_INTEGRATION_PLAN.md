@@ -396,3 +396,20 @@ Pinned source evidence:
 - Official configuration reference: https://sing-box.sagernet.org/en/docs/configuration/outbound/vless/
 
 Regression coverage includes accepted Vision flow, rejection of unsupported VLESS flow, rejection of flow on a Trojan profile, and a direct-builder guard test. Tests have been authored but not executed.
+
+
+## Verified Shadowsocks and VMess cipher enums (sing-box v1.14.10)
+
+A follow-up check against the exact tagged `v1.14.10` source corrected one compatibility gap and confirmed another important distinction:
+
+- Shadowsocks outbound's `option.ShadowsocksOutboundOptions.Method` enum contains 18 values: the modern AEAD/2022 methods plus the listed legacy stream ciphers. Fireman retains those exact outbound values for compatibility, normalizes method names to lowercase, and rejects unknown values. This is specifically the outbound enum; the inbound enum is narrower.
+- VMess outbound's `Security` enum includes `aes-128-cfb` in addition to `auto`, `none`, `zero`, `aes-128-gcm`, and `chacha20-poly1305`. Fireman's allowlist now includes the previously omitted `aes-128-cfb` value and continues to reject unknown methods such as `aes-128-ctr`.
+- Legacy Shadowsocks stream ciphers remain accepted because sing-box 1.14.10 exposes them in its outbound schema; they are legacy compatibility choices and do not provide the authenticated-encryption properties of AEAD ciphers. The app should not silently rewrite a user's selected method.
+
+Pinned source references:
+- https://github.com/SagerNet/sing-box/blob/v1.14.10/option/shadowsocks.go
+- https://github.com/SagerNet/sing-box/blob/v1.14.10/option/vmess.go
+- https://github.com/SagerNet/sing-box/blob/v1.14.10/protocol/shadowsocks/outbound.go
+- https://github.com/SagerNet/sing-box/blob/v1.14.10/protocol/vmess/outbound.go
+
+Regression tests now exercise every Shadowsocks outbound enum value, reject an unknown Shadowsocks method, accept VMess AES-128-CFB with case normalization, and reject unsupported VMess security values. Tests have been authored but not executed; CI/build status is not claimed.
