@@ -283,3 +283,18 @@ The documentation-only commit `6e6af41e8d23cc948e324926f8dc2cfec42a32f1` trigger
 A fresh source read confirms the production integration gate remains closed: `CoordinatorModule` still binds `ExternalVpnEngineController` to `NoOpExternalVpnEngineController`; `AndroidManifest.xml` contains no sing-box `VpnService` declaration or `android.net.VpnService` intent filter; and the existing manifest's `specialUse` foreground service is the AutoTunnel monitor, not a sing-box tunnel service. The app's target SDK is read from the version catalog and must be used when designing any new foreground-service declaration. Do not repurpose the AutoTunnel monitor as the VPN service.
 
 No production adapter, libbox dependency, VPN service manifest entry, or Connect action is added by this audit. The next safe implementation step remains the manually dispatched formatting/AAR audit, followed by an explicit license/packaging decision and a dedicated Android `VpnService` adapter with awaited, idempotent TUN/core cleanup.
+
+
+
+### WireGuard shutdown result propagation — 2026-12-26
+
+A further handoff safety audit found that `TunnelCoordinator.stopActiveTunnelsInternal()` previously ignored the `Result<Unit>` returned by `TunnelProvider.stopActiveTunnels()`, emitted stopped events before confirming shutdown, and could clear persisted active-tunnel IDs even when backend shutdown failed. This made the shared-lock handoff unsafe to wire directly to that helper.
+
+The coordinator now:
+- returns the backend stop result from the internal stop-all operation and exposes it through `Exclusive.stopAll()`;
+- emits stopped events and clears persisted active IDs only after successful backend shutdown;
+- emits per-tunnel error events and retains active-ID persistence when shutdown fails;
+- aborts replacement tunnel startup and active-tunnel restart when stop-all fails;
+- rethrows coroutine cancellation rather than converting it into a normal failed result.
+
+A focused arbiter regression test also verifies that sing-box startup is not invoked when WireGuard shutdown reports failure. The source and test were committed and read back from GitHub; they have not yet been validated by a new CI run. The manual formatter/AAR audit remains outstanding.
