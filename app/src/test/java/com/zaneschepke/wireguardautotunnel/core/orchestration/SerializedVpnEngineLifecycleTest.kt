@@ -112,4 +112,32 @@ class SerializedVpnEngineLifecycleTest {
         assertFalse(lifecycle.state.value == VpnEngineLifecycleState.STOPPED)
         assertEquals(VpnEngineLifecycleState.FAILED, lifecycle.state.value)
     }
+
+    @Test
+    fun cancelledStopRetriesCleanupBeforeLeavingLifecycle() = runBlocking {
+        val firstStopEntered = CompletableDeferred<Unit>()
+        val neverReleased = CompletableDeferred<Unit>()
+        var stopCalls = 0
+        val lifecycle =
+            SerializedVpnEngineLifecycle(
+                startEngine = { Result.success(Unit) },
+                stopEngine = {
+                    stopCalls += 1
+                    if (stopCalls == 1) {
+                        firstStopEntered.complete(Unit)
+                        neverReleased.await()
+                    }
+                    Result.success(Unit)
+                },
+            )
+
+        assertTrue(lifecycle.start().isSuccess)
+        val stopJob = launch { lifecycle.stop() }
+        firstStopEntered.await()
+        stopJob.cancelAndJoin()
+
+        assertEquals(2, stopCalls)
+        assertEquals(VpnEngineLifecycleState.STOPPED, lifecycle.state.value)
+    }
+
 }
