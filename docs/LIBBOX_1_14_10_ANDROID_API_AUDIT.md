@@ -156,3 +156,26 @@ The next production implementation should be split into independently testable p
 - Tests for stop failure, cancellation, concurrent starts, repeated stop, startup failure after TUN creation, revoke/service destruction, and Kill Switch enabled/disabled cases.
 
 No production service, manifest entry, dependency binding, or UI connect action is added by this audit. The AAR/API, Gradle, and runtime validation gates above remain mandatory.
+
+
+## Platform-independent lifecycle primitive added
+
+A platform-independent lifecycle state machine has now been added for the future service adapter:
+
+- `SerializedVpnEngineLifecycle.kt`
+- `SerializedVpnEngineLifecycleTest.kt`
+
+The primitive serializes calls with its own mutex and exposes `STOPPED`, `STARTING`, `RUNNING`, `STOPPING`, and `FAILED` through a read-only `StateFlow`.
+
+Safety behavior:
+- Repeated start while already running is idempotent.
+- Start is rejected while cleanup is required (`FAILED`).
+- If startup fails after partial resource allocation, stop/rollback is awaited before returning.
+- A failed rollback leaves the state `FAILED` and blocks another start.
+- A later successful explicit stop can recover a failed lifecycle to `STOPPED`.
+- Stop failure never reports `STOPPED`.
+- Cancellation during startup triggers a non-cancellable cleanup attempt before cancellation is rethrown.
+
+This is deliberately not yet wired to Koin, Android `VpnService`, libbox, or `ExternalVpnEngineController`. The callbacks are contracts: a future adapter must only report start success after actual core/TUN readiness and stop success after the descriptor, monitors, command server, and Android service are fully released. The primitive itself cannot verify those platform facts.
+
+Six unit tests were added for idempotent start/stop, partial-start rollback, failed cleanup, recovery, and fail-closed state. They have been authored but have not yet been executed by Gradle or CI.
