@@ -239,7 +239,8 @@ class TunnelCoordinator(
     // replaces it
     private suspend fun startExclusive(config: TunnelConfig, source: TunnelActionSource) {
         if (backendStatus.value.activeTunnels.isNotEmpty()) {
-            stopActiveTunnelsInternal(source, persistLastActive = false)
+            val stopResult = stopActiveTunnelsInternal(source, persistLastActive = false)
+            if (stopResult.isFailure) return
         }
 
         startTunnelInternal(config, source)
@@ -261,7 +262,7 @@ class TunnelCoordinator(
         suspend fun stop(id: Int, source: TunnelActionSource) = stopTunnelInternal(id, source)
 
         /** Stops every active WireGuard tunnel without reacquiring the already-held VPN lock. */
-        suspend fun stopAll(source: TunnelActionSource) =
+        suspend fun stopAll(source: TunnelActionSource): Result<Unit> =
             stopActiveTunnelsInternal(source, persistLastActive = true)
     }
 
@@ -436,7 +437,9 @@ class TunnelCoordinator(
         val configs =
             backendStatus.value.activeTunnels.keys.mapNotNull { tunnelRepository.getById(it) }
         if (configs.isEmpty()) return@withLock
-        stopActiveTunnelsInternal(TunnelActionSource.USER, persistLastActive = true)
+        val stopResult =
+            stopActiveTunnelsInternal(TunnelActionSource.USER, persistLastActive = true)
+        if (stopResult.isFailure) return@withLock
         configs.forEach { startTunnelInternal(it, TunnelActionSource.USER) }
     }
 
@@ -482,10 +485,6 @@ class TunnelCoordinator(
 
             val active = tunnelProvider.backendStatus.value.activeTunnels
             if (active.isNotEmpty()) {
-                active.keys.forEach { id ->
-                    _actions.emit(TunnelActionEvent.Stopped(tunnelId = id, source = source))
-                }
-
                 stopActiveTunnelsInternal(source, persistLastActive = true)
                 return@withLock
             }
@@ -524,17 +523,34 @@ class TunnelCoordinator(
     private suspend fun stopActiveTunnelsInternal(
         source: TunnelActionSource = TunnelActionSource.USER,
         persistLastActive: Boolean,
-    ) {
+    ): Result<Unit> {
         val active = tunnelProvider.backendStatus.value.activeTunnels
+        if (active.isEmpty()) return Result.success(Unit)
 
-        active.keys.forEach { id ->
-            _actions.emit(TunnelActionEvent.Stopped(tunnelId = id, source = source))
+        val stopResult =
+            try {
+                tunnelProvider.stopActiveTunnels()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                Result.failure(failure)
+            }
+
+        stopResult.onSuccess {
+            active.keys.forEach { id ->
+                _actions.emit(TunnelActionEvent.Stopped(tunnelId = id, source = source))
+            }
+            if (persistLastActive) {
+                replaceLastActiveTunnelIds(emptySet())
+            }
+        }.onFailure { failure ->
+            active.keys.forEach { id ->
+                _errors.emit(TunnelErrorEvent.from(failure, id))
+            }
+            log.e(failure) { "Failed to stop all active WireGuard tunnels" }
         }
 
-        tunnelProvider.stopActiveTunnels()
-        if (persistLastActive) {
-            replaceLastActiveTunnelIds(emptySet())
-        }
+        return stopResult
     }
 
     private suspend fun replaceLastActiveTunnelIds(ids: Set<Int>) {
