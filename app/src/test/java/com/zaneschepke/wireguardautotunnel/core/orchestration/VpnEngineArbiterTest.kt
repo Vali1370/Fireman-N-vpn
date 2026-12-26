@@ -121,4 +121,27 @@ class VpnEngineArbiterTest {
         assertTrue(result.isFailure)
         assertFalse(targetStarted)
     }
+
+    @Test
+    fun doesNotStartSingBoxWhenWireGuardShutdownFails() = runBlocking {
+        var singBoxStarted = false
+        val arbiter = VpnEngineArbiter(VpnEngineLock())
+
+        val result =
+            arbiter.switchTo(
+                target = VpnEngine.SING_BOX,
+                stopWireGuard = {
+                    Result.failure(IllegalStateException("WireGuard TUN still active"))
+                },
+                stopSingBox = { Result.success(Unit) },
+                startTarget = {
+                    singBoxStarted = true
+                    Result.success(Unit)
+                },
+            )
+
+        assertTrue(result.isFailure)
+        assertFalse(singBoxStarted)
+    }
+
 }
