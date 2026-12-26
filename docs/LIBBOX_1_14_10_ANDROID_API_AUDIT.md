@@ -267,3 +267,19 @@ This PR-triggered run completed for head `5ff6de02330b02f0c5822796d15e9c59a195c3
 - `libbox_artifact_audit`: skipped because the event was `pull_request`; the pinned AAR has not yet been downloaded and verified by that job.
 
 The earlier four unit-test failures are no longer present in this run. The current immediate CI action is to run the existing `on-pr` workflow manually with `feature/multiprotocol-proxy-engine` selected, allowing `format_branch` and `libbox_artifact_audit` to execute. After any formatter commit, fetch the new head SHA and inspect a fresh PR-triggered run. Do not claim formatting or AAR verification until those jobs pass. The PR remains Draft and must not be merged while the manual checks and production Android sing-box service integration remain incomplete.
+
+
+
+### Documentation-head CI confirmation — run 51991060099 (2026-12-26)
+
+The documentation-only commit `6e6af41e8d23cc948e324926f8dc2cfec42a32f1` triggered another PR check. Results are unchanged:
+
+- `actions_lock`: passed.
+- `unit_tests`: passed.
+- `format_check`: failed at `Check formatting`.
+- `format_branch`: skipped; no `workflow_dispatch` run is present for this head.
+- `libbox_artifact_audit`: skipped; no AAR audit result is available.
+
+A fresh source read confirms the production integration gate remains closed: `CoordinatorModule` still binds `ExternalVpnEngineController` to `NoOpExternalVpnEngineController`; `AndroidManifest.xml` contains no sing-box `VpnService` declaration or `android.net.VpnService` intent filter; and the existing manifest's `specialUse` foreground service is the AutoTunnel monitor, not a sing-box tunnel service. The app's target SDK is read from the version catalog and must be used when designing any new foreground-service declaration. Do not repurpose the AutoTunnel monitor as the VPN service.
+
+No production adapter, libbox dependency, VPN service manifest entry, or Connect action is added by this audit. The next safe implementation step remains the manually dispatched formatting/AAR audit, followed by an explicit license/packaging decision and a dedicated Android `VpnService` adapter with awaited, idempotent TUN/core cleanup.
