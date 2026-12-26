@@ -186,3 +186,11 @@ Six unit tests were added for idempotent start/stop, partial-start rollback, fai
 The platform-independent lifecycle primitive now retries its idempotent stop callback inside `NonCancellable` when cancellation interrupts startup or shutdown cleanup. It only reports `STOPPED` when that recovery attempt succeeds; otherwise it remains `FAILED`, preventing a subsequent engine start from assuming the VPN slot is free.
 
 A regression test, `cancelledStopRetriesCleanupBeforeLeavingLifecycle`, covers cancellation during stop and verifies that the cleanup callback is retried before the lifecycle reaches its terminal state. This is still a callback-level unit test: it does not prove that Android's service, libbox command server, or TUN descriptor has been released. The adapter must provide an idempotent cleanup callback that awaits those real platform resources.
+
+
+The lifecycle test suite has also been extended with two additional cases:
+
+- `cancelledStartRunsNonCancellableCleanup`: cancellation during the start callback must run cleanup before the state is considered stopped.
+- `concurrentStartAndStopCallbacksNeverOverlap`: concurrent lifecycle requests must not execute engine callbacks at the same time.
+
+Together with the cancelled-stop regression case, these bring the authored lifecycle tests to nine. They remain unexecuted until the repository's Gradle unit-test workflow runs.
