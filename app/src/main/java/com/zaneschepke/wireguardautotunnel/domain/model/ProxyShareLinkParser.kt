@@ -43,7 +43,7 @@ object ProxyShareLinkParser {
         } catch (_: Exception) {
             throw IllegalArgumentException("Invalid proxy share link")
         }
-        if (scheme == "ss" && uri.host.isNullOrBlank()) {
+        if (scheme == "ss" && (uri.host.isNullOrBlank() || uri.port == -1)) {
             return parseLegacyShadowsocks(raw)
         }
         val host = uri.host?.takeIf { it.isNotBlank() }
