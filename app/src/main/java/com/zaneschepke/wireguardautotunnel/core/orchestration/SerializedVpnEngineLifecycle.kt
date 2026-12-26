@@ -26,6 +26,11 @@ class SerializedVpnEngineLifecycle(
     private val mutableState = MutableStateFlow(VpnEngineLifecycleState.STOPPED)
     val state: StateFlow<VpnEngineLifecycleState> = mutableState.asStateFlow()
 
+    private suspend fun retryCleanupAfterCancellation(): Boolean =
+        withContext(NonCancellable) {
+            runCatching { stopEngine() }.getOrNull()?.isSuccess == true
+        }
+
     suspend fun start(): Result<Unit> = mutex.withLock {
         when (mutableState.value) {
             VpnEngineLifecycleState.RUNNING -> return@withLock Result.success(Unit)
@@ -44,11 +49,9 @@ class SerializedVpnEngineLifecycle(
             try {
                 startEngine()
             } catch (cancelled: CancellationException) {
-                val cleanup = withContext(NonCancellable) {
-                    runCatching { stopEngine() }.getOrElse { Result.failure(it) }
-                }
+                val cleanup = retryCleanupAfterCancellation()
                 mutableState.value =
-                    if (cleanup.isSuccess) VpnEngineLifecycleState.STOPPED else VpnEngineLifecycleState.FAILED
+                    if (cleanup) VpnEngineLifecycleState.STOPPED else VpnEngineLifecycleState.FAILED
                 throw cancelled
             } catch (failure: Exception) {
                 Result.failure(failure)
@@ -65,7 +68,9 @@ class SerializedVpnEngineLifecycle(
             try {
                 stopEngine()
             } catch (cancelled: CancellationException) {
-                mutableState.value = VpnEngineLifecycleState.FAILED
+                val recovered = retryCleanupAfterCancellation()
+                mutableState.value =
+                    if (recovered) VpnEngineLifecycleState.STOPPED else VpnEngineLifecycleState.FAILED
                 throw cancelled
             } catch (failure: Exception) {
                 Result.failure(failure)
@@ -90,7 +95,9 @@ class SerializedVpnEngineLifecycle(
             try {
                 stopEngine()
             } catch (cancelled: CancellationException) {
-                mutableState.value = VpnEngineLifecycleState.FAILED
+                val recovered = retryCleanupAfterCancellation()
+                mutableState.value =
+                    if (recovered) VpnEngineLifecycleState.STOPPED else VpnEngineLifecycleState.FAILED
                 throw cancelled
             } catch (failure: Exception) {
                 Result.failure(failure)
