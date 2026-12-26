@@ -200,15 +200,14 @@ class SingBoxOutboundBuilderTest {
 
     @Test
     fun rejectsInvalidRealityShortIdAndUnsupportedCongestionControl() {
-        val badReality = ProxyConnectionConfigFactory.from(
-            "vless://123e4567-e89b-12d3-a456-426614174003@edge.example:443?security=reality&pbk=public&sid=not-hex",
-        )
         assertThrows(IllegalArgumentException::class.java) {
-            SingBoxOutboundBuilder.build(badReality)
+            ProxyConnectionConfigFactory.from(
+                "vless://123e4567-e89b-12d3-a456-426614174003@edge.example:443?security=reality&pbk=jNXHt1yRo0vDuchQlIP6Z0ZvjT3KtzVI-T4E7RoLJS0&sid=not-hex&fp=chrome",
+            )
         }
 
         val badTuic = ProxyConnectionConfigFactory.from(
-            "tuic://user-id:secret@tuic.example:443?congestion_control=fastest",
+            "tuic://123e4567-e89b-12d3-a456-426614174002:secret@tuic.example:443?congestion_control=fastest",
         )
         assertThrows(IllegalArgumentException::class.java) {
             SingBoxOutboundBuilder.build(badTuic)
