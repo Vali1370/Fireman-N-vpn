@@ -253,3 +253,17 @@ The next PR-triggered run successfully downloaded the pinned Gradle 9.9.4 distri
 - `format_branch` and `libbox_artifact_audit`: skipped because this was a `pull_request` event.
 
 The repository version catalog currently declares Kotlin 2.5.0, while the failing `:buildSrc` resolution is transitive from Gradle's Kotlin DSL plugin (6.7.13) and requests Kotlin 2.4.21. Do not blindly change the app Kotlin version to address this: first confirm the exact repository-resolution behavior and the Gradle/Kotlin DSL compatibility matrix, then make the smallest buildSrc/plugin-repository correction. The manual `workflow_dispatch` remains necessary for the formatter write-back and AAR artifact audit.
+
+
+
+### CI follow-up — run 51989797288 (2026-12-26)
+
+This PR-triggered run completed for head `5ff6de02330b02f0c5822796d15e9c59a195c33d`:
+
+- `actions_lock`: passed.
+- `unit_tests`: passed. The JVM unit-test Gradle task completed successfully after the parser, redaction, REALITY validation-test, and TUIC fixture corrections. This is the first observed successful unit-test result for this feature head.
+- `format_check`: failed. ktfmt reported 25 Kotlin files requiring formatting; the job log lists the affected files. This is a formatting failure, not a test failure.
+- `format_branch`: skipped because the event was `pull_request`; the manual `workflow_dispatch` formatter write-back has not yet been run.
+- `libbox_artifact_audit`: skipped because the event was `pull_request`; the pinned AAR has not yet been downloaded and verified by that job.
+
+The earlier four unit-test failures are no longer present in this run. The current immediate CI action is to run the existing `on-pr` workflow manually with `feature/multiprotocol-proxy-engine` selected, allowing `format_branch` and `libbox_artifact_audit` to execute. After any formatter commit, fetch the new head SHA and inspect a fresh PR-triggered run. Do not claim formatting or AAR verification until those jobs pass. The PR remains Draft and must not be merged while the manual checks and production Android sing-box service integration remain incomplete.
