@@ -202,4 +202,66 @@ class SerializedVpnEngineLifecycleTest {
         assertEquals(VpnEngineLifecycleState.STOPPED, lifecycle.state.value)
     }
 
+
+    @Test
+    fun cancelledStopWithFailedRecoveryLeavesLifecycleFailedAndBlocksRestart() = runBlocking {
+        val firstStopEntered = CompletableDeferred<Unit>()
+        val neverReleased = CompletableDeferred<Unit>()
+        var stopCalls = 0
+        var starts = 0
+        val lifecycle =
+            SerializedVpnEngineLifecycle(
+                startEngine = { starts += 1; Result.success(Unit) },
+                stopEngine = {
+                    stopCalls += 1
+                    if (stopCalls == 1) {
+                        firstStopEntered.complete(Unit)
+                        neverReleased.await()
+                    } else {
+                        Result.failure(IllegalStateException("TUN descriptor remains open"))
+                    }
+                },
+            )
+
+        assertTrue(lifecycle.start().isSuccess)
+        val stopJob = launch { lifecycle.stop() }
+        firstStopEntered.await()
+        stopJob.cancelAndJoin()
+
+        assertEquals(2, stopCalls)
+        assertEquals(VpnEngineLifecycleState.FAILED, lifecycle.state.value)
+        assertTrue(lifecycle.start().isFailure)
+        assertEquals(1, starts)
+    }
+
+    @Test
+    fun cancelledStartWithFailedRecoveryLeavesLifecycleFailedAndBlocksRestart() = runBlocking {
+        val startEntered = CompletableDeferred<Unit>()
+        val neverReleased = CompletableDeferred<Unit>()
+        var cleanupCalls = 0
+        var starts = 0
+        val lifecycle =
+            SerializedVpnEngineLifecycle(
+                startEngine = {
+                    starts += 1
+                    startEntered.complete(Unit)
+                    neverReleased.await()
+                    Result.success(Unit)
+                },
+                stopEngine = {
+                    cleanupCalls += 1
+                    Result.failure(IllegalStateException("service cleanup incomplete"))
+                },
+            )
+
+        val startJob = launch { lifecycle.start() }
+        startEntered.await()
+        startJob.cancelAndJoin()
+
+        assertEquals(1, cleanupCalls)
+        assertEquals(VpnEngineLifecycleState.FAILED, lifecycle.state.value)
+        assertTrue(lifecycle.start().isFailure)
+        assertEquals(1, starts)
+    }
+
 }
