@@ -213,3 +213,17 @@ Two additional lifecycle tests now cover failed non-cancellable recovery:
 - `cancelledStartWithFailedRecoveryLeavesLifecycleFailedAndBlocksRestart`
 
 They verify that if the retry cleanup itself reports failure after cancellation, the lifecycle remains `FAILED` and rejects a new start. The test source was read back from GitHub after the change; the total authored lifecycle test count is now eleven. None of these tests have been executed by Gradle or CI.
+
+
+## CI failure triage — 2026-12-26
+
+The first full `on-pr` run for head `a84e7815abb9e6d33289f763824e2e041edeca2c` completed with failure:
+
+- `actions_lock`: passed.
+- `format_check`: failed because ktfmt reported 25 tracked Kotlin files needing formatting.
+- `unit_tests`: compilation stopped in `currentBackStackEntryAsNavbarState.kt`: the `when(route)` expression omitted the newly added `Route.ProxyProfiles` case, producing a non-exhaustive expression and inferred `State<Unit>` instead of `State<NavbarState>`.
+- `libbox_artifact_audit`: skipped because this run was triggered by `pull_request`, not `workflow_dispatch`.
+
+The missing `Route.ProxyProfiles` navbar case has been added and read back from GitHub. The manual `format_branch` job has also been added to `.github/workflows/pr.yml`; when the existing `on-pr` workflow is manually run with the development branch selected, it runs `./gradlew format` and commits only tracked Kotlin formatting changes back to that selected branch. The job is gated to `workflow_dispatch` and has its own `contents: write` permission. This workflow has not yet been executed.
+
+The original failed run predates the navbar fix and formatting job. A fresh PR run is required after the formatting workflow pushes its commit. The eleven lifecycle tests have not yet been confirmed as executed; the previous unit-test job failed during Kotlin compilation before test execution. Do not treat the authored test count as a passing test result.
