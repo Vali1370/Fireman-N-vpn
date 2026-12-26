@@ -33,7 +33,32 @@ class SingBoxOutboundBuilderTest {
         val valid = ProxyConnectionConfigFactory.from(
             "vless://123e4567-e89b-12d3-a456-426614174000@edge.example:443?security=tls",
         )
-        val invalid = valid.copy(flow = "xtls-rprx-direct")
+        val invalid = ProxyConnectionConfig(
+            protocol = valid.protocol,
+            server = valid.server,
+            port = valid.port,
+            uuid = valid.uuid,
+            username = valid.username,
+            password = valid.password,
+            method = valid.method,
+            tlsEnabled = valid.tlsEnabled,
+            tlsMode = valid.tlsMode,
+            tlsServerName = valid.tlsServerName,
+            alpn = valid.alpn,
+            realityPublicKey = valid.realityPublicKey,
+            realityShortId = valid.realityShortId,
+            fingerprint = valid.fingerprint,
+            flow = "xtls-rprx-direct",
+            transportType = valid.transportType,
+            transportPath = valid.transportPath,
+            transportHost = valid.transportHost,
+            transportServiceName = valid.transportServiceName,
+            vmessAlterId = valid.vmessAlterId,
+            vmessSecurity = valid.vmessSecurity,
+            obfuscationType = valid.obfuscationType,
+            obfuscationPassword = valid.obfuscationPassword,
+            congestionControl = valid.congestionControl,
+        )
         assertThrows(IllegalArgumentException::class.java) {
             SingBoxOutboundBuilder.build(invalid)
         }
