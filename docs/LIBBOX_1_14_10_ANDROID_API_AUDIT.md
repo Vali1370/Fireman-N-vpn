@@ -241,3 +241,15 @@ A subsequent `on-pr` run for head `81865d88033ba3d94419d88d9bdbce77b2775f4d` con
 A read-only production call-path check reconfirmed that WireGuard startup calls `ExternalVpnEngineController.stopIfRunning()` while holding the singleton `VpnEngineLock`, and the current Koin binding is still `NoOpExternalVpnEngineController`. Therefore the shared lock and lifecycle primitives are preparatory only: no production sing-box service adapter is registered, and Fireman must not expose a working sing-box Connect action until that adapter awaits real core/TUN shutdown and startup. The Android manifest also has not gained a sing-box VPN service declaration in this change set.
 
 Current gate: run `on-pr` manually with `feature/multiprotocol-proxy-engine` selected to execute formatting and the pinned AAR audit; then verify the resulting branch commit and fresh PR checks. Do not merge this draft PR while formatting, unit tests, AAR/API verification, and real Android service integration remain incomplete.
+
+
+### CI dependency-resolution follow-up — run 51978799972
+
+The next PR-triggered run successfully downloaded the pinned Gradle 9.9.4 distribution, so the earlier HTTP 403 did not recur. Its observed results at the time of this note are:
+
+- `actions_lock`: passed.
+- `format_check`: failed during Gradle project configuration, before ktfmt could run. The `:buildSrc` classpath could not resolve Kotlin 2.4.21 artifacts (including `kotlin-stdlib`, `kotlin-gradle-plugin`, and `kotlin-gradle-plugins-bom`) from the configured plugin portal endpoint. This is dependency/repository resolution, not evidence that the Kotlin files pass or fail formatting.
+- `unit_tests`: still in progress when inspected; its job log was not yet available. No test result is claimed.
+- `format_branch` and `libbox_artifact_audit`: skipped because this was a `pull_request` event.
+
+The repository version catalog currently declares Kotlin 2.5.0, while the failing `:buildSrc` resolution is transitive from Gradle's Kotlin DSL plugin (6.7.13) and requests Kotlin 2.4.21. Do not blindly change the app Kotlin version to address this: first confirm the exact repository-resolution behavior and the Gradle/Kotlin DSL compatibility matrix, then make the smallest buildSrc/plugin-repository correction. The manual `workflow_dispatch` remains necessary for the formatter write-back and AAR artifact audit.
