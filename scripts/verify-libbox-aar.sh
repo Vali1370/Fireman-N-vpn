@@ -42,7 +42,7 @@ fi
 unzip -p "$aar_path" classes.jar > "$classes_jar"
 jar tf "$classes_jar" > "$classes_path"
 
-api_classes="$(grep -E '/((Libbox|PlatformInterface|CommandServer|SetupOptions|OverrideOptions|TunOptions))\.class "$classes_path" || true)"
+api_classes="$(grep -E '/(Libbox|PlatformInterface|CommandServer|SetupOptions|OverrideOptions|TunOptions)\.class$' "$classes_path" || true)"
 if [[ -z "$api_classes" ]]; then
     echo "Could not find expected libbox API classes in classes.jar" >&2
     exit 1
