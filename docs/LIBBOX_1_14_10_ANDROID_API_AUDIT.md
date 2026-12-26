@@ -194,3 +194,22 @@ The lifecycle test suite has also been extended with two additional cases:
 - `concurrentStartAndStopCallbacksNeverOverlap`: concurrent lifecycle requests must not execute engine callbacks at the same time.
 
 Together with the cancelled-stop regression case, these bring the authored lifecycle tests to nine. They remain unexecuted until the repository's Gradle unit-test workflow runs.
+
+
+### Lock ownership and failed cancellation-recovery regression coverage
+
+A follow-up read of the current production call paths confirms that the two mutexes have separate responsibilities and must have one documented acquisition order:
+
+1. Cross-engine operations acquire the singleton `VpnEngineLock` exactly once.
+2. While holding that lock, the caller invokes the selected engine's `SerializedVpnEngineLifecycle.start()` or `stop()`; the lifecycle's private mutex serializes callbacks for that engine.
+3. Lifecycle callbacks are low-level service/core/TUN operations. They must not call `VpnEngineArbiter.switchTo()`, `TunnelCoordinator.exclusively()`, or reacquire `VpnEngineLock`.
+4. The WireGuard `ExternalVpnEngineController.stopIfRunning()` callback is already invoked while `VpnEngineLock` is held and follows the same no-reacquisition rule.
+5. Android service callbacks must signal/coordinate terminal state without recursively waiting on the same lifecycle operation that is currently stopping the service. In particular, do not make a stop callback await an `onDestroy()` path that tries to acquire the lifecycle mutex again.
+
+This gives the intended order `VpnEngineLock -> per-engine lifecycle mutex -> platform cleanup`. It is an adapter contract, not an implemented service integration: the sing-box adapter and all Android callbacks still need review against it before production wiring.
+
+Two additional lifecycle tests now cover failed non-cancellable recovery:
+- `cancelledStopWithFailedRecoveryLeavesLifecycleFailedAndBlocksRestart`
+- `cancelledStartWithFailedRecoveryLeavesLifecycleFailedAndBlocksRestart`
+
+They verify that if the retry cleanup itself reports failure after cancellation, the lifecycle remains `FAILED` and rejects a new start. The test source was read back from GitHub after the change; the total authored lifecycle test count is now eleven. None of these tests have been executed by Gradle or CI.
