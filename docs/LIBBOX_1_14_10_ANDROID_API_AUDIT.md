@@ -227,3 +227,17 @@ The first full `on-pr` run for head `a84e7815abb9e6d33289f763824e2e041edeca2c` c
 The missing `Route.ProxyProfiles` navbar case has been added and read back from GitHub. The manual `format_branch` job has also been added to `.github/workflows/pr.yml`; when the existing `on-pr` workflow is manually run with the development branch selected, it runs `./gradlew format` and commits only tracked Kotlin formatting changes back to that selected branch. The job is gated to `workflow_dispatch` and has its own `contents: write` permission. This workflow has not yet been executed.
 
 The original failed run predates the navbar fix and formatting job. A fresh PR run is required after the formatting workflow pushes its commit. The eleven lifecycle tests have not yet been confirmed as executed; the previous unit-test job failed during Kotlin compilation before test execution. Do not treat the authored test count as a passing test result.
+
+
+### Follow-up CI run — 2026-12-26 (run 51977939298)
+
+A subsequent `on-pr` run for head `81865d88033ba3d94419d88d9bdbce77b2775f4d` confirms the navbar compile fix is no longer the immediate blocker, but does not yet validate the app:
+
+- `actions_lock`: passed.
+- `format_check`: still failed on the same 25 Kotlin files. The `format_branch` job was skipped, as expected for a `pull_request` event; the manual `workflow_dispatch` run has not yet been observed.
+- `unit_tests`: Gradle did not reach Kotlin compilation or test execution. The wrapper's attempt to download Gradle 9.9.4 received HTTP 403 from `services.gradle.org`. This is an infrastructure/download failure, not a test assertion result. Re-run after the manual formatting action and investigate/retry the wrapper distribution download if the 403 persists.
+- `libbox_artifact_audit`: skipped because it is gated to `workflow_dispatch`; the pinned AAR remains unverified locally by this workflow.
+
+A read-only production call-path check reconfirmed that WireGuard startup calls `ExternalVpnEngineController.stopIfRunning()` while holding the singleton `VpnEngineLock`, and the current Koin binding is still `NoOpExternalVpnEngineController`. Therefore the shared lock and lifecycle primitives are preparatory only: no production sing-box service adapter is registered, and Fireman must not expose a working sing-box Connect action until that adapter awaits real core/TUN shutdown and startup. The Android manifest also has not gained a sing-box VPN service declaration in this change set.
+
+Current gate: run `on-pr` manually with `feature/multiprotocol-proxy-engine` selected to execute formatting and the pinned AAR audit; then verify the resulting branch commit and fresh PR checks. Do not merge this draft PR while formatting, unit tests, AAR/API verification, and real Android service integration remain incomplete.
