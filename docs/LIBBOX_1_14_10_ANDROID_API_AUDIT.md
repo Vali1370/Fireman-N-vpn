@@ -108,3 +108,51 @@ The current Fireman manifest does not yet declare a sing-box VPN service. No ser
 - Gradle dependency resolution/build: not run.
 - Fireman VPN service implementation: not added.
 - TUN lifecycle and handoff tests: not run.
+
+
+## Production VPN ownership call-path audit (Fireman branch)
+
+The following Fireman files were read from `feature/multiprotocol-proxy-engine` during the ownership audit:
+
+- `TunnelCoordinator.kt` blob `7edd7d1fcbd4c48e90f91a5d0f7c2f567dca4f3d`
+- `VpnEngineLock.kt` blob `ec3545327447112d0c0843ab758e6502f4113578`
+- `VpnEngineArbiter.kt` blob `bf45a06e7d37dd7def446d7d9751b66d5dedf276`
+- `ExternalVpnEngineController.kt` blob `78d20b53613221d098e5edef80b68b894a9db95d`
+- `TunnelProvider.kt` blob `a752555cb18dd6a2b1ab999c922a05c55015c490`
+- `CoordinatorModule.kt` blob `b147f24299b32962baea61759180beee99e892c3`
+
+### Existing WireGuard start boundary
+
+Every inspected WireGuard start operation converges on `TunnelCoordinator.startTunnelInternal`. This includes the public start/start-if-idle path, restart of active tunnels, toggle, quick-start, quick-settings tile cold-start, and the internal loop used for multiple quick-start selections. Startup restoration and shortcuts ultimately call the same coordinator APIs. This is a useful central boundary: the external-engine shutdown check already runs before settings resolution and before the backend start request.
+
+The existing boundary currently calls `ExternalVpnEngineController.stopIfRunning()` while `VpnEngineLock` is held. The controller contract explicitly forbids reacquiring that lock. A production sing-box implementation must therefore use an internal stop operation that is safe under the already-held lock and must await the complete service/TUN terminal state.
+
+### Current dependency-injection state
+
+`CoordinatorModule.kt` registers the singleton `VpnEngineLock` and `VpnEngineArbiter`, but binds `ExternalVpnEngineController` to `NoOpExternalVpnEngineController`. Consequently, the existing WireGuard guard is structurally present but does not stop any real alternative engine. No production sing-box service/controller is registered yet.
+
+The arbiter's `switchTo` acquires the lock itself; `switchToLocked` is the non-reentrant entry point for code that already owns it. Do not call `switchTo` from `TunnelCoordinator`'s locked start path. Before production wiring, the sing-box connect/disconnect entry point and the WireGuard start boundary must be refactored to share one lock ownership policy. Avoid a second nested lock acquisition.
+
+### Kill Switch / handoff safety gate
+
+`TunnelCoordinator.applyKillSwitch` serializes lockdown changes with the same VPN lock and delegates to `TunnelProvider.applyKillSwitch`. `TunnelProvider` also exposes `disableKillSwitch`. This means a cross-engine handoff cannot assume that stopping the active WireGuard tunnel releases the Android VPN service: lockdown may retain a VPN interface/service.
+
+Required policy before enabling sing-box handoff:
+
+1. Read the persisted lockdown setting while holding the shared VPN lock.
+2. If lockdown is enabled, do not disable it implicitly and do not start sing-box unless an explicitly designed protected handoff can preserve the lockdown guarantee without two simultaneous TUN owners.
+3. If safe handoff is not implemented, return a clear failure and leave the current protection state unchanged.
+4. Only report a successful engine switch after the previous engine's TUN descriptor and service are confirmed terminal and the target engine reports a successfully established TUN/core.
+5. On any stop/cleanup failure, fail closed: do not start the target engine.
+
+### Implementation boundary and remaining gates
+
+The next production implementation should be split into independently testable pieces:
+
+- A service-owned sing-box lifecycle controller with serialized states (stopped, starting, running, stopping, failed), idempotent cleanup, and an awaitable terminal stop result.
+- A VPN-slot handoff coordinator that owns the shared lock exactly once and has explicit locked/unlocked entry points.
+- A Kill Switch policy gate that refuses unsupported handoffs rather than silently disabling lockdown.
+- A real target-start confirmation that distinguishes a running core from a merely accepted start command.
+- Tests for stop failure, cancellation, concurrent starts, repeated stop, startup failure after TUN creation, revoke/service destruction, and Kill Switch enabled/disabled cases.
+
+No production service, manifest entry, dependency binding, or UI connect action is added by this audit. The AAR/API, Gradle, and runtime validation gates above remain mandatory.
