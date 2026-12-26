@@ -219,6 +219,13 @@ fun currentRouteAsNavbarState(
                         },
                     )
                 }
+                Route.ProxyProfiles -> {
+                    NavbarState(
+                        topLeading = { TvBackButton { navController.pop() } },
+                        showBottomItems = true,
+                        topTitle = resources.getString(R.string.proxy_profiles),
+                    )
+                }
                 Settings -> {
                     NavbarState(
                         showBottomItems = true,
