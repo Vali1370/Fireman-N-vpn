@@ -179,3 +179,10 @@ Safety behavior:
 This is deliberately not yet wired to Koin, Android `VpnService`, libbox, or `ExternalVpnEngineController`. The callbacks are contracts: a future adapter must only report start success after actual core/TUN readiness and stop success after the descriptor, monitors, command server, and Android service are fully released. The primitive itself cannot verify those platform facts.
 
 Six unit tests were added for idempotent start/stop, partial-start rollback, failed cleanup, recovery, and fail-closed state. They have been authored but have not yet been executed by Gradle or CI.
+
+
+### Cancellation recovery hardening
+
+The platform-independent lifecycle primitive now retries its idempotent stop callback inside `NonCancellable` when cancellation interrupts startup or shutdown cleanup. It only reports `STOPPED` when that recovery attempt succeeds; otherwise it remains `FAILED`, preventing a subsequent engine start from assuming the VPN slot is free.
+
+A regression test, `cancelledStopRetriesCleanupBeforeLeavingLifecycle`, covers cancellation during stop and verifies that the cleanup callback is retried before the lifecycle reaches its terminal state. This is still a callback-level unit test: it does not prove that Android's service, libbox command server, or TUN descriptor has been released. The adapter must provide an idempotent cleanup callback that awaits those real platform resources.
