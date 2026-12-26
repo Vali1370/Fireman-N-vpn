@@ -217,6 +217,7 @@ class SerializedVpnEngineLifecycleTest {
                     if (stopCalls == 1) {
                         firstStopEntered.complete(Unit)
                         neverReleased.await()
+                        Result.success(Unit)
                     } else {
                         Result.failure(IllegalStateException("TUN descriptor remains open"))
                     }
