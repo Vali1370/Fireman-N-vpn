@@ -36,7 +36,7 @@ class ProxyConnectionConfig internal constructor(
 ) {
     override fun toString(): String =
         "ProxyConnectionConfig(protocol=$protocol, server=$server, port=$port, " +
-            "tlsEnabled=$tlsEnabled, transportType=$transportType, secrets=[REDACTED])"
+            "tlsEnabled=$tlsEnabled, transportType=$transportType, credentials=[REDACTED])"
 }
 
 /** Converts imported links into validated protocol-neutral connection inputs. */
