@@ -79,6 +79,47 @@ jobs:
           gh extension install github/gh-actions-lock --pin v0.4.1
           gh actions-lock --verify
 
+
+  format_branch:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.ref }}
+          persist-credentials: true
+
+      - name: Read JDK version
+        id: jdk
+        run: |
+          JDK_VERSION=$(sed -nE 's/^jdk[[:space:]]*=[[:space:]]*"([0-9]+)".*/\\1/p' gradle/libs.versions.toml)
+          echo "version=$JDK_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: ${{ steps.jdk.outputs.version }}
+          cache: gradle
+
+      - name: Apply ktfmt and commit formatted Kotlin files
+        env:
+          TARGET_BRANCH: ${{ github.ref_name }}
+        run: |
+          chmod +x gradlew
+          ./gradlew format
+          if git diff --quiet; then
+            echo "No formatting changes were needed."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -u -- '*.kt' '*.kts'
+            git commit -m "style: apply ktfmt formatting"
+            git push origin "HEAD:${TARGET_BRANCH}"
+          fi
+
   libbox_artifact_audit:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
