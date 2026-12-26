@@ -170,11 +170,10 @@ class SingBoxOutboundBuilderTest {
 
     @Test
     fun rejectsMissingRealityKeyAndUnknownTransport() {
-        val missingReality = ProxyConnectionConfigFactory.from(
-            "vless://123e4567-e89b-12d3-a456-426614174003@edge.example:443?security=reality&sid=abcd",
-        )
         assertThrows(IllegalArgumentException::class.java) {
-            SingBoxOutboundBuilder.build(missingReality)
+            ProxyConnectionConfigFactory.from(
+                "vless://123e4567-e89b-12d3-a456-426614174003@edge.example:443?security=reality&sid=abcd",
+            )
         }
 
         val unknownTransport = ProxyConnectionConfigFactory.from(
