@@ -13,6 +13,7 @@ import com.zaneschepke.wireguardautotunnel.data.migrations.MIGRATION_25_26
 import com.zaneschepke.wireguardautotunnel.data.migrations.MIGRATION_28_29
 import com.zaneschepke.wireguardautotunnel.data.migrations.MIGRATION_44_45
 import com.zaneschepke.wireguardautotunnel.data.migrations.MIGRATION_48_49
+import com.zaneschepke.wireguardautotunnel.data.migrations.MIGRATION_50_51
 import com.zaneschepke.wireguardautotunnel.data.repository.DataStoreAppStateRepository
 import com.zaneschepke.wireguardautotunnel.data.repository.InstalledAndroidPackageRepository
 import com.zaneschepke.wireguardautotunnel.data.repository.RoomAutoTunnelSettingsRepository
@@ -22,10 +23,13 @@ import com.zaneschepke.wireguardautotunnel.data.repository.RoomIntegrationSettin
 import com.zaneschepke.wireguardautotunnel.data.repository.RoomLockdownSettingsRepository
 import com.zaneschepke.wireguardautotunnel.data.repository.RoomMonitoringSettingsRepository
 import com.zaneschepke.wireguardautotunnel.data.repository.RoomNotificationSettingsRepository
+import com.zaneschepke.wireguardautotunnel.data.repository.RoomProxyProfileRepository
 import com.zaneschepke.wireguardautotunnel.data.repository.RoomProxySettingsRepository
 import com.zaneschepke.wireguardautotunnel.data.repository.RoomSecuritySettingsRepository
 import com.zaneschepke.wireguardautotunnel.data.repository.RoomSettingsRepository
 import com.zaneschepke.wireguardautotunnel.data.repository.RoomSettingsStore
+import com.zaneschepke.wireguardautotunnel.data.security.AndroidKeystoreProxyProfileCrypto
+import com.zaneschepke.wireguardautotunnel.data.security.ProxyProfileCrypto
 import com.zaneschepke.wireguardautotunnel.data.repository.RoomTunnelGroupRepository
 import com.zaneschepke.wireguardautotunnel.data.repository.RoomTunnelRepository
 import com.zaneschepke.wireguardautotunnel.domain.repository.AppStateRepository
@@ -38,6 +42,7 @@ import com.zaneschepke.wireguardautotunnel.domain.repository.IntegrationSettings
 import com.zaneschepke.wireguardautotunnel.domain.repository.LockdownSettingsRepository
 import com.zaneschepke.wireguardautotunnel.domain.repository.MonitoringSettingsRepository
 import com.zaneschepke.wireguardautotunnel.domain.repository.NotificationSettingsRepository
+import com.zaneschepke.wireguardautotunnel.domain.repository.ProxyProfileRepository
 import com.zaneschepke.wireguardautotunnel.domain.repository.ProxySettingsRepository
 import com.zaneschepke.wireguardautotunnel.domain.repository.SecuritySettingsRepository
 import com.zaneschepke.wireguardautotunnel.domain.repository.SettingsStore
@@ -69,6 +74,7 @@ val databaseModule = module {
                 MIGRATION_28_29,
                 MIGRATION_44_45,
                 MIGRATION_48_49,
+                MIGRATION_50_51,
             )
             .fallbackToDestructiveMigration(true)
             .addCallback(get())
@@ -85,6 +91,7 @@ val databaseModule = module {
     single { get<AppDatabase>().autoTunnelSettingsDao() }
     single { get<AppDatabase>().monitoringSettingsDao() }
     single { get<AppDatabase>().proxySettingsDoa() }
+    single { get<AppDatabase>().proxyProfileDao() }
     single { get<AppDatabase>().tunnelConfigDoa() }
     single { get<AppDatabase>().tunnelGroupDao() }
 
@@ -98,6 +105,8 @@ val databaseModule = module {
     singleOf(::RoomLockdownSettingsRepository) bind LockdownSettingsRepository::class
     singleOf(::RoomMonitoringSettingsRepository) bind MonitoringSettingsRepository::class
     singleOf(::RoomProxySettingsRepository) bind ProxySettingsRepository::class
+    singleOf(::AndroidKeystoreProxyProfileCrypto) bind ProxyProfileCrypto::class
+    singleOf(::RoomProxyProfileRepository) bind ProxyProfileRepository::class
     singleOf(::RoomSettingsRepository) bind GeneralSettingRepository::class
     singleOf(::RoomDisplaySettingsRepository) bind DisplaySettingsRepository::class
     singleOf(::RoomNotificationSettingsRepository) bind NotificationSettingsRepository::class

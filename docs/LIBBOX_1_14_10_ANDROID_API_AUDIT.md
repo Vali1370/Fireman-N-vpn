@@ -1,0 +1,196 @@
+# Fireman VPN — libbox 1.14.10 Android API and lifecycle audit
+
+Status: pinned-source audit only. This document is not proof that Fireman's Gradle build resolves or compiles against the published AAR.
+
+## Source pin
+
+The reference Android client source was inspected at the exact commit whose `version.properties` sets `VERSION_NAME=1.14.10`:
+
+- Repository: https://github.com/SagerNet/sing-box-for-android
+- Commit: https://github.com/SagerNet/sing-box-for-android/commit/dccb1e2af2421180e27ed0b2762055137e24314a
+- `VPNService.kt` blob: `fad2b8f729cea6a8b3d573a306e2e3fa1bc5a3a4`
+- `BoxService.kt` blob: `11174c063ec398d86372b2c6f6401443b0acc46f`
+- `PlatformInterfaceWrapper.kt` blob: `c9d7b104ba57609ce3a9faf77e108cd3ac5e3f0d`
+- `Application.kt` blob: `024ced496ce3805b56896271690ccdeeb77a2a66`
+
+These files are research references only. Do not copy GPL-licensed implementation code into this repository; implement the adapter independently and review the applicable license obligations before distributing a combined binary.
+
+## Confirmed API entry points used by the pinned Android client
+
+The source uses the following libbox Java/Kotlin API entry points:
+
+- `Libbox.setup(SetupOptions)` once during application initialization. The setup options set base, working, and temporary paths.
+- `CommandServer(handler, platformInterface)`, followed by `start()`.
+- `CommandServer.startOrReloadService(config, OverrideOptions)` to start or reload the core using the complete JSON configuration.
+- `CommandServer.closeService()` to request core service shutdown.
+- `CommandServer.close()` to close the command server after service shutdown.
+- `PlatformInterface.openTun(TunOptions)` to establish the Android TUN and return its file descriptor.
+- `PlatformInterface.autoDetectInterfaceControl(fd)` to protect the upstream/control socket from being routed back into the VPN.
+- `Libbox.DNSModeDisabled` is used by the Android TUN adapter when deciding whether to add DNS servers to the Android VPN builder.
+
+The exact generated Java signatures still must be checked against the downloaded 1.14.10 AAR or its matching sources JAR before writing compiling Fireman adapter code. The source-level method names above are not a substitute for that binary/API check.
+
+## PlatformInterface obligations observed in the reference adapter
+
+The pinned `PlatformInterfaceWrapper.kt` implements these callbacks. Fireman must verify the complete abstract interface in the exact AAR and implement every required callback; do not ship a partial adapter that throws for a callback the core may invoke.
+
+- VPN/control: `usePlatformAutoDetectInterfaceControl`, `autoDetectInterfaceControl`, `openTun`.
+- Network ownership and discovery: `findConnectionOwner`, `getInterfaces`.
+- Default-network lifecycle: `startDefaultInterfaceMonitor`, `closeDefaultInterfaceMonitor`.
+- Platform capabilities: `underNetworkExtension`, `underAppStore`, `includeAllNetworks`, `clearDNSCache`.
+- Wi-Fi and local DNS: `readWIFIState`, `localDNSTransport`.
+- Neighbor monitoring: `startNeighborMonitor`, `closeNeighborMonitor`.
+- Optional platform shell/bridge integration in the reference client: `usePlatformShell`, `checkPlatformShell`, `openShellSession`, `readSystemSSHHostKey`, `lookupSFTPServer`, `tailscaleHostname`, `usePlatformBridge`, `createBridge`, `lookupUser`, and `registerMyInterface`.
+
+Fireman should initially disable optional root/shell/bridge features through truthful capability values where the AAR contract permits it. It must still implement every abstract callback required by the generated interface. No stub may silently claim a capability that Fireman does not provide.
+
+## Android VPN service and TUN contract
+
+The pinned reference `VPNService.kt`:
+
+1. Extends Android `VpnService` and implements the platform interface.
+2. Checks VPN permission before establishing a TUN.
+3. Builds the Android VPN interface from libbox-provided MTU, IPv4/IPv6 addresses, DNS servers, route prefixes, route exclusions, and package allow/deny lists.
+4. On Android 13+ uses `addRoute(IpPrefix)` and `excludeRoute(IpPrefix)`; on older Android versions it uses the route address/prefix values supplied by libbox.
+5. Stores the returned `ParcelFileDescriptor` as service-owned state and returns its FD to libbox.
+6. Implements `autoDetectInterfaceControl(fd)` using `VpnService.protect(fd)`.
+
+Fireman must consume the `TunOptions` supplied by libbox rather than hardcoding a second independent TUN policy. In particular, DNS, IPv6, route exclusions, per-app routing, MTU, and strict-route behavior must be passed through deliberately.
+
+## Shutdown ordering and the important reference-client caveat
+
+The reference `BoxService` has more than one shutdown path:
+
+- Its command-server `serviceStop()` callback closes the stored TUN descriptor and calls `closeService()`.
+- Its full service-stop path also stops the default network monitor, calls `closeService()`, closes the `CommandServer`, then marks the service stopped and stops the Android service.
+- Startup failure cleanup closes the descriptor, stops the network monitor, and closes both service and command server when initialized.
+
+Fireman must not treat the shorter `serviceStop()` callback as proof that the Android VPN service and command server have fully terminated. The handoff completion result must only be returned after all of the following are true:
+
+1. New start/reload requests are rejected while stopping.
+2. Core service shutdown has completed successfully.
+3. Command server is closed.
+4. Network/interface monitors and owned callbacks are stopped.
+5. The retained `ParcelFileDescriptor` is closed exactly once.
+6. Android service shutdown has completed or the service has reported a terminal stopped state.
+7. Any cleanup failure is propagated; the other VPN engine must not start.
+
+The same idempotent cleanup path must be used for user disconnect, Android `onRevoke()`, startup failure after TUN establishment, service destruction, and process/lifecycle recovery. Do not use `GlobalScope` or fire-and-forget cleanup. Use a service-owned `CoroutineScope(SupervisorJob() + dispatcher)`, a serialized state machine, and an awaitable stop result.
+
+## Manifest integration warning
+
+The reference manifest declares its VPN service with:
+
+- `android.permission.BIND_VPN_SERVICE`
+- intent action `android.net.VpnService`
+- a foreground-service type and related permissions appropriate to that app's target SDK and distribution.
+
+Do not copy the reference service's foreground-service type blindly. Fireman must inspect the merged manifest for every intended flavor alongside the manifest contributed by `com.wgtunnel:backend`, confirm there is only one active TUN owner at a time, and choose the foreground-service declaration and permissions based on Fireman's own target SDK and Play/F-Droid distribution requirements.
+
+The current Fireman manifest does not yet declare a sing-box VPN service. No service class or manifest entry is added by this audit.
+
+## Fireman-specific implementation sequence
+
+1. Obtain the official pinned AAR and matching sources artifact; independently verify their release checksums.
+2. Inspect the AAR's actual `classes.jar`, generated interfaces, and four native ABI entries.
+3. Resolve the exact dependency in the project and run dependency/license checks without changing the repository license.
+4. Write a Fireman-owned adapter that compiles against the actual artifact and implements the complete interface.
+5. Add a serialized Android `VpnService` lifecycle with an awaitable, idempotent cleanup contract.
+6. Review the merged manifest for all flavors and both VPN backends.
+7. Add unit tests for state transitions and failure propagation, then instrumentation/device tests for permission, TUN establishment, revoke, process death, network change, and bidirectional handoff.
+8. Only after those gates pass, replace `NoOpExternalVpnEngineController` and expose sing-box connect controls.
+
+## Current validation status
+
+- Reference source pin and source blob identities: inspected.
+- AAR checksum and archive contents: not yet verified by executing the repository verifier.
+- Generated API signatures from the exact AAR: not yet verified.
+- Gradle dependency resolution/build: not run.
+- Fireman VPN service implementation: not added.
+- TUN lifecycle and handoff tests: not run.
+
+
+## Production VPN ownership call-path audit (Fireman branch)
+
+The following Fireman files were read from `feature/multiprotocol-proxy-engine` during the ownership audit:
+
+- `TunnelCoordinator.kt` blob `7edd7d1fcbd4c48e90f91a5d0f7c2f567dca4f3d`
+- `VpnEngineLock.kt` blob `ec3545327447112d0c0843ab758e6502f4113578`
+- `VpnEngineArbiter.kt` blob `bf45a06e7d37dd7def446d7d9751b66d5dedf276`
+- `ExternalVpnEngineController.kt` blob `78d20b53613221d098e5edef80b68b894a9db95d`
+- `TunnelProvider.kt` blob `a752555cb18dd6a2b1ab999c922a05c55015c490`
+- `CoordinatorModule.kt` blob `b147f24299b32962baea61759180beee99e892c3`
+
+### Existing WireGuard start boundary
+
+Every inspected WireGuard start operation converges on `TunnelCoordinator.startTunnelInternal`. This includes the public start/start-if-idle path, restart of active tunnels, toggle, quick-start, quick-settings tile cold-start, and the internal loop used for multiple quick-start selections. Startup restoration and shortcuts ultimately call the same coordinator APIs. This is a useful central boundary: the external-engine shutdown check already runs before settings resolution and before the backend start request.
+
+The existing boundary currently calls `ExternalVpnEngineController.stopIfRunning()` while `VpnEngineLock` is held. The controller contract explicitly forbids reacquiring that lock. A production sing-box implementation must therefore use an internal stop operation that is safe under the already-held lock and must await the complete service/TUN terminal state.
+
+### Current dependency-injection state
+
+`CoordinatorModule.kt` registers the singleton `VpnEngineLock` and `VpnEngineArbiter`, but binds `ExternalVpnEngineController` to `NoOpExternalVpnEngineController`. Consequently, the existing WireGuard guard is structurally present but does not stop any real alternative engine. No production sing-box service/controller is registered yet.
+
+The arbiter's `switchTo` acquires the lock itself; `switchToLocked` is the non-reentrant entry point for code that already owns it. Do not call `switchTo` from `TunnelCoordinator`'s locked start path. Before production wiring, the sing-box connect/disconnect entry point and the WireGuard start boundary must be refactored to share one lock ownership policy. Avoid a second nested lock acquisition.
+
+### Kill Switch / handoff safety gate
+
+`TunnelCoordinator.applyKillSwitch` serializes lockdown changes with the same VPN lock and delegates to `TunnelProvider.applyKillSwitch`. `TunnelProvider` also exposes `disableKillSwitch`. This means a cross-engine handoff cannot assume that stopping the active WireGuard tunnel releases the Android VPN service: lockdown may retain a VPN interface/service.
+
+Required policy before enabling sing-box handoff:
+
+1. Read the persisted lockdown setting while holding the shared VPN lock.
+2. If lockdown is enabled, do not disable it implicitly and do not start sing-box unless an explicitly designed protected handoff can preserve the lockdown guarantee without two simultaneous TUN owners.
+3. If safe handoff is not implemented, return a clear failure and leave the current protection state unchanged.
+4. Only report a successful engine switch after the previous engine's TUN descriptor and service are confirmed terminal and the target engine reports a successfully established TUN/core.
+5. On any stop/cleanup failure, fail closed: do not start the target engine.
+
+### Implementation boundary and remaining gates
+
+The next production implementation should be split into independently testable pieces:
+
+- A service-owned sing-box lifecycle controller with serialized states (stopped, starting, running, stopping, failed), idempotent cleanup, and an awaitable terminal stop result.
+- A VPN-slot handoff coordinator that owns the shared lock exactly once and has explicit locked/unlocked entry points.
+- A Kill Switch policy gate that refuses unsupported handoffs rather than silently disabling lockdown.
+- A real target-start confirmation that distinguishes a running core from a merely accepted start command.
+- Tests for stop failure, cancellation, concurrent starts, repeated stop, startup failure after TUN creation, revoke/service destruction, and Kill Switch enabled/disabled cases.
+
+No production service, manifest entry, dependency binding, or UI connect action is added by this audit. The AAR/API, Gradle, and runtime validation gates above remain mandatory.
+
+
+## Platform-independent lifecycle primitive added
+
+A platform-independent lifecycle state machine has now been added for the future service adapter:
+
+- `SerializedVpnEngineLifecycle.kt`
+- `SerializedVpnEngineLifecycleTest.kt`
+
+The primitive serializes calls with its own mutex and exposes `STOPPED`, `STARTING`, `RUNNING`, `STOPPING`, and `FAILED` through a read-only `StateFlow`.
+
+Safety behavior:
+- Repeated start while already running is idempotent.
+- Start is rejected while cleanup is required (`FAILED`).
+- If startup fails after partial resource allocation, stop/rollback is awaited before returning.
+- A failed rollback leaves the state `FAILED` and blocks another start.
+- A later successful explicit stop can recover a failed lifecycle to `STOPPED`.
+- Stop failure never reports `STOPPED`.
+- Cancellation during startup triggers a non-cancellable cleanup attempt before cancellation is rethrown.
+
+This is deliberately not yet wired to Koin, Android `VpnService`, libbox, or `ExternalVpnEngineController`. The callbacks are contracts: a future adapter must only report start success after actual core/TUN readiness and stop success after the descriptor, monitors, command server, and Android service are fully released. The primitive itself cannot verify those platform facts.
+
+Six unit tests were added for idempotent start/stop, partial-start rollback, failed cleanup, recovery, and fail-closed state. They have been authored but have not yet been executed by Gradle or CI.
+
+
+### Cancellation recovery hardening
+
+The platform-independent lifecycle primitive now retries its idempotent stop callback inside `NonCancellable` when cancellation interrupts startup or shutdown cleanup. It only reports `STOPPED` when that recovery attempt succeeds; otherwise it remains `FAILED`, preventing a subsequent engine start from assuming the VPN slot is free.
+
+A regression test, `cancelledStopRetriesCleanupBeforeLeavingLifecycle`, covers cancellation during stop and verifies that the cleanup callback is retried before the lifecycle reaches its terminal state. This is still a callback-level unit test: it does not prove that Android's service, libbox command server, or TUN descriptor has been released. The adapter must provide an idempotent cleanup callback that awaits those real platform resources.
+
+
+The lifecycle test suite has also been extended with two additional cases:
+
+- `cancelledStartRunsNonCancellableCleanup`: cancellation during the start callback must run cleanup before the state is considered stopped.
+- `concurrentStartAndStopCallbacksNeverOverlap`: concurrent lifecycle requests must not execute engine callbacks at the same time.
+
+Together with the cancelled-stop regression case, these bring the authored lifecycle tests to nine. They remain unexecuted until the repository's Gradle unit-test workflow runs.

@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.dp
 import com.zaneschepke.wireguardautotunnel.R
 import com.zaneschepke.wireguardautotunnel.domain.model.ProxySettings
 import com.zaneschepke.wireguardautotunnel.ui.common.button.SurfaceRow
+import com.zaneschepke.wireguardautotunnel.ui.LocalNavController
+import com.zaneschepke.wireguardautotunnel.ui.navigation.Route
 import com.zaneschepke.wireguardautotunnel.ui.common.button.ThemedSwitch
 import com.zaneschepke.wireguardautotunnel.ui.common.dialog.rememberRestartToApplyChanges
 import com.zaneschepke.wireguardautotunnel.ui.common.label.GroupLabel
@@ -49,6 +51,7 @@ fun ProxySettingsScreen(
     sharedViewModel: SharedAppViewModel = koinActivityViewModel(),
 ) {
     val uiState by viewModel.collectAsState()
+    val navController = LocalNavController.current
 
     if (uiState.isLoading) return
 
@@ -72,6 +75,12 @@ fun ProxySettingsScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.Top),
         modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()),
     ) {
+        SurfaceRow(
+            leading = { Icon(Icons.Outlined.Forward5, contentDescription = null) },
+            title = stringResource(R.string.proxy_profiles),
+            description = { DescriptionText(stringResource(R.string.proxy_profiles_description)) },
+            onClick = { navController.push(Route.ProxyProfiles) },
+        )
         Column {
             GroupLabel(stringResource(R.string.socks5), Modifier.padding(horizontal = 16.dp))
             SurfaceRow(

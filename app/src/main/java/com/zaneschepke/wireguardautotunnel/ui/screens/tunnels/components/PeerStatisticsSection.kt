@@ -1,16 +1,25 @@
 package com.zaneschepke.wireguardautotunnel.ui.screens.tunnels.components
 
+import android.os.SystemClock
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.wgtunnel.parser.ActivePeer
 import com.zaneschepke.wireguardautotunnel.R
 import com.zaneschepke.wireguardautotunnel.domain.model.DisplaySettings
+import com.zaneschepke.wireguardautotunnel.domain.model.TrafficCounterSample
+import com.zaneschepke.wireguardautotunnel.domain.model.TrafficRate
+import com.zaneschepke.wireguardautotunnel.domain.model.TrafficRateCalculator
 import com.zaneschepke.wireguardautotunnel.util.extensions.abbreviateKey
 import com.zaneschepke.wireguardautotunnel.util.extensions.toAgoDisplay
 
@@ -20,9 +29,26 @@ fun PeerStatisticsSection(peer: ActivePeer, now: Long, display: DisplaySettings)
     val style = MaterialTheme.typography.bodySmall
     val color = MaterialTheme.colorScheme.outline
 
-    val rx = Formatter.formatFileSize(context, peer.rxBytes ?: 0L)
+    val rxBytes = (peer.rxBytes ?: 0L).coerceAtLeast(0L)
+    val txBytes = (peer.txBytes ?: 0L).coerceAtLeast(0L)
+    val rateCalculator = remember(peer.publicKey) { TrafficRateCalculator() }
+    var trafficRate by remember(peer.publicKey) { mutableStateOf<TrafficRate?>(null) }
 
-    val tx = Formatter.formatFileSize(context, peer.txBytes ?: 0L)
+    // The backend exposes cumulative byte counters. Sample them against Android's monotonic
+    // clock so wall-clock changes cannot create bogus transfer speeds.
+    LaunchedEffect(peer.publicKey, rxBytes, txBytes, now) {
+        trafficRate =
+            rateCalculator.update(
+                TrafficCounterSample(
+                    rxBytes = rxBytes,
+                    txBytes = txBytes,
+                    sampledAtNanos = SystemClock.elapsedRealtimeNanos(),
+                ),
+            )
+    }
+
+    val rx = Formatter.formatFileSize(context, rxBytes)
+    val tx = Formatter.formatFileSize(context, txBytes)
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (display.showPeerDetails) {
@@ -35,6 +61,18 @@ fun PeerStatisticsSection(peer: ActivePeer, now: Long, display: DisplaySettings)
 
         if (display.showPeerDetails) {
             TransferStatsRow(rx = rx, tx = tx, style = style, color = color)
+            trafficRate?.let { rate ->
+                StatText(
+                    text =
+                        stringResource(
+                            R.string.transfer_rate_template,
+                            Formatter.formatFileSize(context, rate.rxBytesPerSecond),
+                            Formatter.formatFileSize(context, rate.txBytesPerSecond),
+                        ),
+                    style = style,
+                    color = color,
+                )
+            }
         }
 
         if (display.showPeerDetails) {
