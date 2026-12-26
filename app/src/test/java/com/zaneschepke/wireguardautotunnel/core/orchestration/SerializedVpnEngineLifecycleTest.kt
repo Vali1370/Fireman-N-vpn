@@ -140,4 +140,66 @@ class SerializedVpnEngineLifecycleTest {
         assertEquals(VpnEngineLifecycleState.STOPPED, lifecycle.state.value)
     }
 
+
+    @Test
+    fun cancelledStartRunsNonCancellableCleanup() = runBlocking {
+        val startEntered = CompletableDeferred<Unit>()
+        val neverReleased = CompletableDeferred<Unit>()
+        var cleanupCalls = 0
+        val lifecycle =
+            SerializedVpnEngineLifecycle(
+                startEngine = {
+                    startEntered.complete(Unit)
+                    neverReleased.await()
+                    Result.success(Unit)
+                },
+                stopEngine = {
+                    cleanupCalls += 1
+                    Result.success(Unit)
+                },
+            )
+
+        val startJob = launch { lifecycle.start() }
+        startEntered.await()
+        startJob.cancelAndJoin()
+
+        assertEquals(1, cleanupCalls)
+        assertEquals(VpnEngineLifecycleState.STOPPED, lifecycle.state.value)
+    }
+
+    @Test
+    fun concurrentStartAndStopCallbacksNeverOverlap() = runBlocking {
+        val startEntered = CompletableDeferred<Unit>()
+        val releaseStart = CompletableDeferred<Unit>()
+        var activeCallbacks = 0
+        var maximumActiveCallbacks = 0
+        val lifecycle =
+            SerializedVpnEngineLifecycle(
+                startEngine = {
+                    activeCallbacks += 1
+                    maximumActiveCallbacks = maxOf(maximumActiveCallbacks, activeCallbacks)
+                    startEntered.complete(Unit)
+                    releaseStart.await()
+                    activeCallbacks -= 1
+                    Result.success(Unit)
+                },
+                stopEngine = {
+                    activeCallbacks += 1
+                    maximumActiveCallbacks = maxOf(maximumActiveCallbacks, activeCallbacks)
+                    activeCallbacks -= 1
+                    Result.success(Unit)
+                },
+            )
+
+        val startJob = launch { lifecycle.start() }
+        startEntered.await()
+        val stopJob = launch { lifecycle.stop() }
+        releaseStart.complete(Unit)
+        startJob.join()
+        stopJob.join()
+
+        assertEquals(1, maximumActiveCallbacks)
+        assertEquals(VpnEngineLifecycleState.STOPPED, lifecycle.state.value)
+    }
+
 }
