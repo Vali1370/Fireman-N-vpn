@@ -49,6 +49,7 @@ licensee = "1.14.1"
 lifecycleViewmodelNavigation3 = "2.11.1"
 sonner = "0.6.0"
 core = "1.17.1"
+libbox = "1.14.10"
 aboutlibraries = "15.3.0"
 
 [bundles]
@@ -194,6 +195,7 @@ wgtunnel-backend = { module = "com.wgtunnel:backend", version.ref = "core" }
 wgtunnel-backend-android-jni = { module = "com.wgtunnel:backend-android-jni", version.ref = "core" }
 wgtunnel-hevtunnel = { module = "com.wgtunnel:hevtunnel", version.ref = "core" }
 wgtunnel-parser = { module = "com.wgtunnel:parser", version.ref = "core" }
+singbox-libbox = { module = "com.github.singbox-libbox:libbox-android", version.ref = "libbox" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "androidGradlePlugin" }
