@@ -27,7 +27,9 @@ licensee {
     }
 
     allowDependency("com.github.singbox-libbox", "libbox-android", "1.14.10") {
-        because("Pinned official libbox dependency; GPL-3.0 obligations must be reviewed before redistribution")
+        because(
+            "Pinned official libbox dependency; GPL-3.0 obligations must be reviewed before redistribution",
+        )
         allow("GPL-3.0")
     }
 }
