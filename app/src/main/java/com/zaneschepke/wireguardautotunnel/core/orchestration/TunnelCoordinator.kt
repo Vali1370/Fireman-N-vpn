@@ -264,6 +264,16 @@ class TunnelCoordinator(
         /** Stops every active WireGuard tunnel without reacquiring the already-held VPN lock. */
         suspend fun stopAll(source: TunnelActionSource): Result<Unit> =
             stopActiveTunnelsInternal(source, persistLastActive = true)
+
+        /**
+         * Checks whether a WireGuard-to-sing-box handoff is safe while this exclusive section
+         * owns [vpnEngineLock]. This reads the live backend state; an empty tunnel list is not
+         * sufficient because the Kill Switch may retain Android's VPN interface.
+         */
+        fun checkWireGuardHandoff(): Result<Unit> =
+            WireGuardHandoffGuard.check(
+                killSwitchEnabled = backendStatus.value.killSwitch.enabled,
+            )
     }
 
     private val exclusive = Exclusive()
