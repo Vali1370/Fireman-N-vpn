@@ -323,3 +323,57 @@ The generated `PlatformInterface` is a Java interface with a larger abstract cal
 The full manual workflow run `52105504872` now has successful results for all five jobs: `actions_lock`, `format_check`, `format_branch`, `libbox_artifact_audit`, and `unit_tests`. The initial unit-test attempt was rate-limited by Maven Central (HTTP 429); rerunning that failed job completed successfully. This is infrastructure retry recovery, not a source-code fix.
 
 This closes the earlier AAR checksum/archive/API-inspection gate. It does **not** mean the AAR is a Gradle dependency of Fireman or that the Android adapter compiles: no dependency has yet been added, no app build against libbox has been run, and no sing-box VPN service or TUN handoff has been implemented. The `NoOpExternalVpnEngineController` binding and Draft PR remain unchanged. Keep GPL-3.0 dependency/distribution review, Gradle resolution, service implementation, merged-manifest review, and device handoff tests as separate gates.
+
+## Dependency resolution and full PlatformInterface signature confirmation — 2026-12-27
+
+The dependency and API evidence has advanced since the earlier status notes above:
+
+- The official libbox 1.14.10 AAR audit passed in manual workflow run [52105504872](https://github.com/Vali1370/Fireman-N-vpn/actions/runs/52105504872), including the published SHA-256, all four native ABI entries, and generated API inspection.
+- After adding the pinned Gradle dependency, PR workflow run [52164381497](https://github.com/Vali1370/Fireman-N-vpn/actions/runs/52164381497) completed the :app:testFdroidDebugUnitTest task successfully. Its log shows :app:checkFdroidDebugAarMetadata, :app:compileFdroidDebugKotlin, :app:compileFdroidDebugJavaWithJavac, unit-test compilation, and BUILD SUCCESSFUL. This confirms dependency resolution and compilation of the existing app source against the dependency on the F-Droid debug test path. It does not confirm a release APK/AAB build or any Fireman code calling libbox APIs.
+- The same PR run passed format_check and actions_lock. The AAR audit was skipped in that PR-triggered run because it is manual-only; the separate manual audit above remains the successful artifact evidence.
+
+The exact PlatformInterface abstract method surface printed by javap -public in the successful AAR audit is:
+
+- autoDetectInterfaceControl(int)
+- cancelNotification(String, int)
+- checkPlatformShell()
+- clearDNSCache()
+- closeDefaultInterfaceMonitor(InterfaceUpdateListener)
+- closeNeighborMonitor(NeighborUpdateListener)
+- createBridge(BridgeOptions)
+- findConnectionOwner(int, String, int, String, int)
+- getInterfaces()
+- includeAllNetworks()
+- localDNSTransport()
+- lookupSFTPServer()
+- lookupUser(String)
+- openShellSession(PlatformUser, String, StringIterator, String, int, int)
+- openTun(TunOptions)
+- readSystemSSHHostKey()
+- readWIFIState()
+- registerMyInterface(String)
+- sendNotification(Notification)
+- startDefaultInterfaceMonitor(InterfaceUpdateListener)
+- startNeighborMonitor(NeighborUpdateListener)
+- tailscaleHostname()
+- underAppStore()
+- underNetworkExtension()
+- usePlatformAutoDetectInterfaceControl()
+- usePlatformBridge()
+- usePlatformShell()
+
+The exact generated Java signatures, including checked exceptions and return types, remain available in the successful job log. The implementation must not omit abstract callbacks or claim shell, bridge, Tailscale, or other optional capabilities that Fireman does not implement. The service adapter must also correctly implement interface enumeration, connection ownership, Wi-Fi state, DNS transport, and monitor lifecycle; returning fabricated network data is not acceptable.
+
+### Current gate after dependency validation
+
+- Pinned AAR checksum/ABI/API inspection: passed in the manual audit.
+- Gradle resolution and existing app Kotlin/Java compilation with the dependency: passed on the F-Droid debug unit-test task.
+- Existing JVM unit tests: passed.
+- Formatting and action-lock checks: passed on the latest PR run.
+- Direct Fireman calls to libbox APIs: not implemented.
+- Dedicated Android sing-box VpnService: not implemented.
+- Full PlatformInterface adapter and TUN ownership: not implemented.
+- Production Koin binding: still NoOpExternalVpnEngineController.
+- Release APK/AAB build and device-level connect/disconnect/handoff: not verified.
+
+Do not replace the NoOp binding or expose a functional sing-box connect action until the dedicated service, full platform adapter, awaited cleanup, merged manifest review, and runtime tests are complete.
