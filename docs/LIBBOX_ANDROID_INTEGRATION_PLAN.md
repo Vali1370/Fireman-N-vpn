@@ -463,3 +463,24 @@ Required handoff rule:
 - Prefer a future design in which one app-owned VPN service coordinates replacement of its TUN, if that can preserve protection continuously and be validated on supported Android versions. Do not assume that two service instances can safely overlap.
 
 This closes the source-level question about whether the upstream Kill Switch can outlive all active WireGuard tunnels: **yes, by design**. It does not yet implement the handoff guard or prove Android's asynchronous VPN-network teardown on devices. No application code, dependency, manifest declaration, or Kill Switch behavior was changed by this documentation update. JVM tests, Gradle build, and device validation remain outstanding.
+
+
+## Fireman handoff guard implementation
+
+The multiprotocol arbiter now requires a `checkWireGuardHandoff` callback for every handoff call. For a `SING_BOX` target it invokes that callback while the shared `VpnEngineLock` is held and **before** calling `stopWireGuard`; a failed check returns immediately without stopping WireGuard or starting sing-box. A `WIREGUARD` target does not run this WireGuard-specific check.
+
+`TunnelCoordinator.Exclusive.checkWireGuardHandoff()` reads the live `backendStatus.value.killSwitch.enabled` value and delegates to `WireGuardHandoffGuard`. The intended call site, inside the existing `tunnelCoordinator.exclusively` block, is:
+
+```kotlin
+arbiter.switchToLocked(
+    target = VpnEngine.SING_BOX,
+    checkWireGuardHandoff = { exclusive.checkWireGuardHandoff() },
+    stopWireGuard = { exclusive.stopAll(TunnelActionSource.USER) },
+    stopSingBox = externalVpnEngine.stopIfRunning,
+    startTarget = singBoxController::start,
+)
+```
+
+The `startTarget` and `stopSingBox` symbols above illustrate the integration contract; they are not currently wired production implementations. `ExternalVpnEngineController` is still bound to `NoOpExternalVpnEngineController`, and sing-box still has no registered Android VPN service adapter. Do not treat this guard as a complete engine integration or proof of TUN teardown. The callback must remain inside the same shared lock, and the WireGuard shutdown callback must still await a reliable VPN-service/TUN release signal before returning success.
+
+Unit coverage was added for both critical cases: when Kill Switch is enabled, neither WireGuard shutdown nor sing-box startup is called; when disabled, the check precedes WireGuard shutdown and sing-box startup. These tests have been authored but are not yet confirmed by CI.
