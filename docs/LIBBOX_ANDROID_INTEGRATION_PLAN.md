@@ -433,3 +433,33 @@ The pinned `singbox-libbox/libbox-android` release repository includes the GNU G
 Before adding the AAR as an app dependency or distributing an APK/AAB containing it, the project owner must decide whether to distribute the combined application under terms that satisfy the applicable GPLv3 obligations, including providing corresponding source and license notices to recipients. Do not assume the existing MIT license alone is sufficient, and do not silently relabel upstream libbox code as MIT. Keep the integration dependency out of the app until this compatibility decision and packaging/source-delivery plan are explicit.
 
 This note records the license texts present in the two repositories; it is not legal advice. Private local experimentation and public distribution can raise different practical obligations, so obtain qualified legal review before publishing binaries if the licensing outcome is uncertain.
+
+
+## Verified WireGuard Kill Switch ownership and TUN handoff gate (WG Tunnel Core 1.17.1)
+
+The app's version catalog pins the WG Tunnel core libraries to `1.17.1`. The matching upstream source tag `wgtunnel/core@1.17.1` was inspected, including its Android `RuntimeManager`, `VpnService`, and kill-switch state.
+
+Confirmed behavior:
+
+- Android's `RuntimeManager.stopVpnService()` deliberately does **not** destroy the VPN service while `service.isKillSwitchActive` is true. It closes only the WireGuard tunnel descriptor (`closeVpnTunnelFd()`) and returns, with the explicit comment that the kill switch keeps the VPN up.
+- The kill switch itself establishes a VPN interface through `VpnService.Builder.establish()`, stores its active state/configuration, and retains that VPN service independently of the active WireGuard tunnel.
+- Disabling the kill switch clears the kill-switch state; when no WireGuard tunnel descriptor remains, the runtime then requests VPN-runtime destruction.
+- The service shutdown path closes descriptors and calls `stopSelf()`. RuntimeManager waits up to 1.5 seconds for its service reference to clear, but its `finally` block also clears the reference after the timeout. Therefore, a null service reference alone is not a sufficiently strong proof that Android has completed the VPN-network teardown in every delayed-destruction case.
+
+Relevant pinned source:
+- https://github.com/wgtunnel/core/blob/1.17.1/backend/src/androidMain/kotlin/com/wgtunnel/backend/service/RuntimeManager.android.kt
+- https://github.com/wgtunnel/core/blob/1.17.1/backend/src/androidMain/kotlin/com/wgtunnel/backend/service/VpnService.kt
+- https://github.com/wgtunnel/core/blob/1.17.1/backend/src/commonMain/kotlin/com/wgtunnel/backend/state/KillSwitchState.kt
+
+Fireman-specific consequence:
+
+`TunnelCoordinator.stopActiveTunnelsInternal()` returns success immediately when `backendStatus.activeTunnels` is empty. That condition does not imply the kill switch is disabled or that the Android VPN service/TUN is gone. The app's auto-tunnel ownership logic independently treats `backendStatus.killSwitch.enabled` as evidence that its VPN is still active, which is consistent with the upstream lifecycle.
+
+Required handoff rule:
+
+- A WireGuard-to-sing-box handoff must fail closed while `backendStatus.killSwitch.enabled` is true. It must not infer that the VPN slot is free from an empty active-tunnel map or a successful `stopAllActiveTunnels()` result.
+- Do not disable the user's Kill Switch automatically. If a future UI offers a handoff that requires disabling it, require a separate, explicit user confirmation and clearly explain the temporary loss of lockdown protection.
+- Even after an explicitly authorized disable, do not start sing-box merely because the kill-switch state or service registry changed. The Android adapter must observe a reliable completion signal for descriptor closure and VPN-network teardown, and must fail closed on timeout or uncertain ownership.
+- Prefer a future design in which one app-owned VPN service coordinates replacement of its TUN, if that can preserve protection continuously and be validated on supported Android versions. Do not assume that two service instances can safely overlap.
+
+This closes the source-level question about whether the upstream Kill Switch can outlive all active WireGuard tunnels: **yes, by design**. It does not yet implement the handoff guard or prove Android's asynchronous VPN-network teardown on devices. No application code, dependency, manifest declaration, or Kill Switch behavior was changed by this documentation update. JVM tests, Gradle build, and device validation remain outstanding.
