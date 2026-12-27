@@ -298,3 +298,28 @@ The coordinator now:
 - rethrows coroutine cancellation rather than converting it into a normal failed result.
 
 A focused arbiter regression test also verifies that sing-box startup is not invoked when WireGuard shutdown reports failure. The source and test were committed and read back from GitHub; they have not yet been validated by a new CI run. The manual formatter/AAR audit remains outstanding.
+
+## Binary verification completed — CI run 52105504872 (2026-12-27)
+
+The manual workflow was rerun on the formatted feature-branch head. The `libbox_artifact_audit` job completed successfully and its log confirms:
+
+- The official `libbox.aar` for version `1.14.10` was downloaded.
+- SHA-256 matched the release-published digest `f5cc11c29327651560d78cb1d70d46625d9da042c72099148e97b1215eca0fa7`.
+- The archive contains native libraries for `arm64-v8a`, `armeabi-v7a`, `x86_64`, and `x86`.
+- `classes.jar` was inspected with `javap -public`. The selected generated classes were found and their public API was printed in the successful job log.
+
+Confirmed generated entry points include:
+
+- `Libbox.setup(SetupOptions)`.
+- `Libbox.newCommandServer(CommandServerHandler, PlatformInterface)`.
+- `CommandServer.start()`.
+- `CommandServer.startOrReloadService(String, OverrideOptions)`.
+- `CommandServer.closeService()` and `CommandServer.close()`.
+- `PlatformInterface.openTun(TunOptions)`.
+- `PlatformInterface.autoDetectInterfaceControl(int)`.
+
+The generated `PlatformInterface` is a Java interface with a larger abstract callback surface than only `openTun`. The full method list is present in the job log and must be implemented or truthfully disabled according to the verified contract. The `TunOptions` interface exposes MTU, IPv4/IPv6 addresses, routes, route exclusions, DNS mode/server addresses, package include/exclude lists, strict-route and HTTP proxy settings. The adapter must consume these values rather than inventing a separate TUN policy.
+
+The full manual workflow run `52105504872` now has successful results for all five jobs: `actions_lock`, `format_check`, `format_branch`, `libbox_artifact_audit`, and `unit_tests`. The initial unit-test attempt was rate-limited by Maven Central (HTTP 429); rerunning that failed job completed successfully. This is infrastructure retry recovery, not a source-code fix.
+
+This closes the earlier AAR checksum/archive/API-inspection gate. It does **not** mean the AAR is a Gradle dependency of Fireman or that the Android adapter compiles: no dependency has yet been added, no app build against libbox has been run, and no sing-box VPN service or TUN handoff has been implemented. The `NoOpExternalVpnEngineController` binding and Draft PR remain unchanged. Keep GPL-3.0 dependency/distribution review, Gradle resolution, service implementation, merged-manifest review, and device handoff tests as separate gates.
