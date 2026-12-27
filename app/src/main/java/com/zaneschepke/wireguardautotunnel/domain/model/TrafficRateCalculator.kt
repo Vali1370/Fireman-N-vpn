@@ -18,8 +18,8 @@ data class TrafficRate(
 )
 
 /**
- * Stateful, engine-independent rate calculator. The first sample establishes a baseline;
- * callers should publish no rate until a second valid sample has arrived.
+ * Stateful, engine-independent rate calculator. The first sample establishes a baseline; callers
+ * should publish no rate until a second valid sample has arrived.
  */
 class TrafficRateCalculator {
     private var previous: TrafficCounterSample? = null

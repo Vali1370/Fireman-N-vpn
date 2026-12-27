@@ -1,9 +1,9 @@
 package com.zaneschepke.wireguardautotunnel.domain.model
 
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.add
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
@@ -11,23 +11,26 @@ import kotlinx.serialization.json.putJsonObject
 /**
  * Builds one sing-box 1.14-compatible outbound object from validated profile input.
  *
- * The returned JSON contains credentials. Never log, analytics-track, or display it.
- * This intentionally does not build the TUN inbound, DNS, routing, or VPN service config.
+ * The returned JSON contains credentials. Never log, analytics-track, or display it. This
+ * intentionally does not build the TUN inbound, DNS, routing, or VPN service config.
  */
 object SingBoxOutboundBuilder {
     fun build(config: ProxyConnectionConfig, tag: String = "fireman-proxy"): JsonObject {
         require(tag.isNotBlank()) { "Outbound tag must not be blank" }
-        val outboundType = when (config.protocol) {
-            ProxyProtocol.VLESS -> "vless"
-            ProxyProtocol.VMESS -> "vmess"
-            ProxyProtocol.SHADOWSOCKS -> "shadowsocks"
-            ProxyProtocol.TROJAN -> "trojan"
-            ProxyProtocol.HYSTERIA2 -> "hysteria2"
-            ProxyProtocol.TUIC -> "tuic"
-            ProxyProtocol.SOCKS5 -> "socks"
-            ProxyProtocol.HTTP, ProxyProtocol.HTTPS -> "http"
-            ProxyProtocol.UNKNOWN -> throw IllegalArgumentException("Unsupported proxy protocol")
-        }
+        val outboundType =
+            when (config.protocol) {
+                ProxyProtocol.VLESS -> "vless"
+                ProxyProtocol.VMESS -> "vmess"
+                ProxyProtocol.SHADOWSOCKS -> "shadowsocks"
+                ProxyProtocol.TROJAN -> "trojan"
+                ProxyProtocol.HYSTERIA2 -> "hysteria2"
+                ProxyProtocol.TUIC -> "tuic"
+                ProxyProtocol.SOCKS5 -> "socks"
+                ProxyProtocol.HTTP,
+                ProxyProtocol.HTTPS -> "http"
+                ProxyProtocol.UNKNOWN ->
+                    throw IllegalArgumentException("Unsupported proxy protocol")
+            }
 
         return buildJsonObject {
             put("type", outboundType)
@@ -52,7 +55,8 @@ object SingBoxOutboundBuilder {
                     put("method", config.method ?: error("Shadowsocks method is missing"))
                     put("password", config.password ?: error("Shadowsocks password is missing"))
                 }
-                ProxyProtocol.TROJAN, ProxyProtocol.HYSTERIA2 -> {
+                ProxyProtocol.TROJAN,
+                ProxyProtocol.HYSTERIA2 -> {
                     put("password", config.password ?: error("Proxy password is missing"))
                 }
                 ProxyProtocol.TUIC -> {
@@ -69,14 +73,18 @@ object SingBoxOutboundBuilder {
                     config.username?.let { put("username", it) }
                     config.password?.let { put("password", it) }
                 }
-                ProxyProtocol.HTTP, ProxyProtocol.HTTPS -> {
+                ProxyProtocol.HTTP,
+                ProxyProtocol.HTTPS -> {
                     config.username?.let { put("username", it) }
                     config.password?.let { put("password", it) }
                 }
                 ProxyProtocol.UNKNOWN -> error("Unsupported proxy protocol")
             }
 
-            if (config.protocol == ProxyProtocol.HYSTERIA2 && !config.obfuscationType.isNullOrBlank()) {
+            if (
+                config.protocol == ProxyProtocol.HYSTERIA2 &&
+                    !config.obfuscationType.isNullOrBlank()
+            ) {
                 require(config.obfuscationType in setOf("salamander", "gecko")) {
                     "Unsupported Hysteria2 obfuscation type"
                 }
@@ -103,10 +111,13 @@ object SingBoxOutboundBuilder {
                         }
                     }
                     if (config.tlsMode.equals("reality", ignoreCase = true)) {
-                        val publicKey = config.realityPublicKey
-                            ?: throw IllegalArgumentException("REALITY public key is missing")
+                        val publicKey =
+                            config.realityPublicKey
+                                ?: throw IllegalArgumentException("REALITY public key is missing")
                         val shortId = config.realityShortId.orEmpty()
-                        require(shortId.length <= 16 && shortId.all { it in "0123456789abcdefABCDEF" }) {
+                        require(
+                            shortId.length <= 16 && shortId.all { it in "0123456789abcdefABCDEF" },
+                        ) {
                             "REALITY short ID must be at most 16 hexadecimal characters"
                         }
                         putJsonObject("reality") {
@@ -125,7 +136,10 @@ object SingBoxOutboundBuilder {
     }
 
     /** Wraps the outbound in a minimal top-level config fragment; this is not a full VPN config. */
-    fun buildOutboundSection(config: ProxyConnectionConfig, tag: String = "fireman-proxy"): JsonObject {
+    fun buildOutboundSection(
+        config: ProxyConnectionConfig,
+        tag: String = "fireman-proxy",
+    ): JsonObject {
         val outbound = build(config, tag)
         return buildJsonObject {
             putJsonArray("outbounds") { add(outbound) }
@@ -135,18 +149,28 @@ object SingBoxOutboundBuilder {
     private fun buildTransport(config: ProxyConnectionConfig): JsonObject? {
         val rawType = config.transportType?.lowercase()?.trim() ?: return null
         if (rawType.isEmpty() || rawType in setOf("tcp", "raw", "none")) return null
-        require(config.protocol in setOf(ProxyProtocol.VLESS, ProxyProtocol.VMESS, ProxyProtocol.TROJAN)) {
+        require(
+            config.protocol in
+                setOf(ProxyProtocol.VLESS, ProxyProtocol.VMESS, ProxyProtocol.TROJAN),
+        ) {
             "V2Ray transport is not supported for ${config.protocol}"
         }
-        val type = when (rawType) {
-            "", "tcp", "raw", "none" -> return null
-            "ws", "websocket" -> "ws"
-            "grpc" -> "grpc"
-            "http", "h2" -> "http"
-            "httpupgrade", "http-upgrade" -> "httpupgrade"
-            "quic" -> "quic"
-            else -> throw IllegalArgumentException("Unsupported V2Ray transport: $rawType")
-        }
+        val type =
+            when (rawType) {
+                "",
+                "tcp",
+                "raw",
+                "none" -> return null
+                "ws",
+                "websocket" -> "ws"
+                "grpc" -> "grpc"
+                "http",
+                "h2" -> "http"
+                "httpupgrade",
+                "http-upgrade" -> "httpupgrade"
+                "quic" -> "quic"
+                else -> throw IllegalArgumentException("Unsupported V2Ray transport: $rawType")
+            }
         return buildJsonObject {
             put("type", type)
             when (type) {

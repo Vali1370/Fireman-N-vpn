@@ -266,8 +266,8 @@ class TunnelCoordinator(
             stopActiveTunnelsInternal(source, persistLastActive = true)
 
         /**
-         * Checks whether a WireGuard-to-sing-box handoff is safe while this exclusive section
-         * owns [vpnEngineLock]. This reads the live backend state; an empty tunnel list is not
+         * Checks whether a WireGuard-to-sing-box handoff is safe while this exclusive section owns
+         * [vpnEngineLock]. This reads the live backend state; an empty tunnel list is not
          * sufficient because the Kill Switch may retain Android's VPN interface.
          */
         fun checkWireGuardHandoff(): Result<Unit> =
@@ -546,19 +546,21 @@ class TunnelCoordinator(
                 Result.failure(failure)
             }
 
-        stopResult.onSuccess {
-            active.keys.forEach { id ->
-                _actions.emit(TunnelActionEvent.Stopped(tunnelId = id, source = source))
+        stopResult
+            .onSuccess {
+                active.keys.forEach { id ->
+                    _actions.emit(TunnelActionEvent.Stopped(tunnelId = id, source = source))
+                }
+                if (persistLastActive) {
+                    replaceLastActiveTunnelIds(emptySet())
+                }
             }
-            if (persistLastActive) {
-                replaceLastActiveTunnelIds(emptySet())
+            .onFailure { failure ->
+                active.keys.forEach { id ->
+                    _errors.emit(TunnelErrorEvent.from(failure, id))
+                }
+                log.e(failure) { "Failed to stop all active WireGuard tunnels" }
             }
-        }.onFailure { failure ->
-            active.keys.forEach { id ->
-                _errors.emit(TunnelErrorEvent.from(failure, id))
-            }
-            log.e(failure) { "Failed to stop all active WireGuard tunnels" }
-        }
 
         return stopResult
     }

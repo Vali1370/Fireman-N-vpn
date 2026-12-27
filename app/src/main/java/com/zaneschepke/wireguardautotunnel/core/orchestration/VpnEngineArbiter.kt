@@ -3,11 +3,11 @@ package com.zaneschepke.wireguardautotunnel.core.orchestration
 import kotlinx.coroutines.CancellationException
 
 /**
- * The Android VPN permission/TUN slot is exclusive. This arbiter serializes a cross-engine
- * handoff and never starts the requested engine unless shutdown of the other engine succeeds.
+ * The Android VPN permission/TUN slot is exclusive. This arbiter serializes a cross-engine handoff
+ * and never starts the requested engine unless shutdown of the other engine succeeds.
  *
- * Use [switchTo] from outside [VpnEngineLock.withLock]. Code already inside a coordinator
- * exclusive section must use [switchToLocked] so the non-reentrant mutex is not acquired twice.
+ * Use [switchTo] from outside [VpnEngineLock.withLock]. Code already inside a coordinator exclusive
+ * section must use [switchToLocked] so the non-reentrant mutex is not acquired twice.
  */
 class VpnEngineArbiter(
     private val lock: VpnEngineLock,
@@ -26,10 +26,10 @@ class VpnEngineArbiter(
      * Performs the handoff while the caller already owns [VpnEngineLock].
      *
      * This method deliberately does not acquire the mutex. Only call it from a critical section
-     * established by the same singleton lock, such as [TunnelCoordinator.exclusively].
-     * For a sing-box target, [checkWireGuardHandoff] runs before WireGuard shutdown. It must read
-     * live Kill Switch state while this lock is held. Shutdown callbacks must await actual
-     * service/TUN release; a stop intent is insufficient.
+     * established by the same singleton lock, such as [TunnelCoordinator.exclusively]. For a
+     * sing-box target, [checkWireGuardHandoff] runs before WireGuard shutdown. It must read live
+     * Kill Switch state while this lock is held. Shutdown callbacks must await actual service/TUN
+     * release; a stop intent is insufficient.
      */
     internal suspend fun switchToLocked(
         target: VpnEngine,

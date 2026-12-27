@@ -24,7 +24,8 @@ val MIGRATION_50_51 =
                     `is_enabled` INTEGER NOT NULL DEFAULT 1,
                     PRIMARY KEY(`id`)
                 )
-                """.trimIndent(),
+                """
+                    .trimIndent(),
             )
             db.execSQL(
                 "CREATE INDEX IF NOT EXISTS `index_proxy_profile_position` ON `proxy_profile` (`position`)",

@@ -3,8 +3,8 @@ package com.zaneschepke.wireguardautotunnel.core.orchestration
 /**
  * Shutdown bridge for a second VPN engine that may own Android's single VPN slot.
  *
- * Implementations must stop the external engine and await full TUN/service shutdown.
- * They are called while [VpnEngineLock] is held; they must not acquire that lock again.
+ * Implementations must stop the external engine and await full TUN/service shutdown. They are
+ * called while [VpnEngineLock] is held; they must not acquire that lock again.
  */
 fun interface ExternalVpnEngineController {
     suspend fun stopIfRunning(): Result<Unit>

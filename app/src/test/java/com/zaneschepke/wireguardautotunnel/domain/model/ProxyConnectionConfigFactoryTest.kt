@@ -11,10 +11,11 @@ import org.junit.Test
 class ProxyConnectionConfigFactoryTest {
     @Test
     fun mapsVlessRealityAliasesIntoTypedFields() {
-        val config = ProxyConnectionConfigFactory.from(
-            "vless://123e4567-e89b-12d3-a456-426614174000@edge.example:443" +
-                "?security=reality&sni=front.example&pbk=jNXHt1yRo0vDuchQlIP6Z0ZvjT3KtzVI-T4E7RoLJS0&sid=abcd&fp=chrome&flow=xtls-rprx-vision&type=ws&path=%2Fedge&host=cdn.example",
-        )
+        val config =
+            ProxyConnectionConfigFactory.from(
+                "vless://123e4567-e89b-12d3-a456-426614174000@edge.example:443" +
+                    "?security=reality&sni=front.example&pbk=jNXHt1yRo0vDuchQlIP6Z0ZvjT3KtzVI-T4E7RoLJS0&sid=abcd&fp=chrome&flow=xtls-rprx-vision&type=ws&path=%2Fedge&host=cdn.example",
+            )
         assertEquals(ProxyProtocol.VLESS, config.protocol)
         assertEquals("123e4567-e89b-12d3-a456-426614174000", config.uuid)
         assertEquals("front.example", config.tlsServerName)
@@ -28,15 +29,17 @@ class ProxyConnectionConfigFactoryTest {
 
     @Test
     fun validatesVlessFlowAgainstPinnedSingBoxEnum() {
-        val valid = ProxyConnectionConfigFactory.from(
-            "vless://123e4567-e89b-12d3-a456-426614174000@edge.example:443?security=tls&flow=xtls-rprx-vision",
-        )
+        val valid =
+            ProxyConnectionConfigFactory.from(
+                "vless://123e4567-e89b-12d3-a456-426614174000@edge.example:443?security=tls&flow=xtls-rprx-vision",
+            )
         assertEquals("xtls-rprx-vision", valid.flow)
 
-        val invalidLinks = listOf(
-            "vless://123e4567-e89b-12d3-a456-426614174000@edge.example:443?security=tls&flow=xtls-rprx-direct",
-            "trojan://secret@edge.example:443?flow=xtls-rprx-vision",
-        )
+        val invalidLinks =
+            listOf(
+                "vless://123e4567-e89b-12d3-a456-426614174000@edge.example:443?security=tls&flow=xtls-rprx-direct",
+                "trojan://secret@edge.example:443?flow=xtls-rprx-vision",
+            )
         invalidLinks.forEach { link ->
             assertThrows(IllegalArgumentException::class.java) {
                 ProxyConnectionConfigFactory.from(link)
@@ -46,16 +49,18 @@ class ProxyConnectionConfigFactoryTest {
 
     @Test
     fun validatesRealityPublicKeyShortIdAndRequiredUtlsAgainstPinnedRuntime() {
-        val valid = "vless://123e4567-e89b-12d3-a456-426614174000@edge.example:443" +
-            "?security=reality&pbk=jNXHt1yRo0vDuchQlIP6Z0ZvjT3KtzVI-T4E7RoLJS0&sid=0123456789abcdef&fp=chrome"
+        val valid =
+            "vless://123e4567-e89b-12d3-a456-426614174000@edge.example:443" +
+                "?security=reality&pbk=jNXHt1yRo0vDuchQlIP6Z0ZvjT3KtzVI-T4E7RoLJS0&sid=0123456789abcdef&fp=chrome"
         assertEquals(ProxyProtocol.VLESS, ProxyConnectionConfigFactory.from(valid).protocol)
 
-        val invalidLinks = listOf(
-            valid.replace("pbk=jNXHt1yRo0vDuchQlIP6Z0ZvjT3KtzVI-T4E7RoLJS0", "pbk=pub"),
-            valid.replace("sid=0123456789abcdef", "sid=0123456789abcdef00"),
-            valid.replace("sid=0123456789abcdef", "sid=abc"),
-            valid.replace("&fp=chrome", ""),
-        )
+        val invalidLinks =
+            listOf(
+                valid.replace("pbk=jNXHt1yRo0vDuchQlIP6Z0ZvjT3KtzVI-T4E7RoLJS0", "pbk=pub"),
+                valid.replace("sid=0123456789abcdef", "sid=0123456789abcdef00"),
+                valid.replace("sid=0123456789abcdef", "sid=abc"),
+                valid.replace("&fp=chrome", ""),
+            )
         invalidLinks.forEach { link ->
             assertThrows(IllegalArgumentException::class.java) {
                 ProxyConnectionConfigFactory.from(link)
@@ -65,9 +70,10 @@ class ProxyConnectionConfigFactoryTest {
 
     @Test
     fun validatesUtlsFingerprintAgainstPinnedSingBoxEnum() {
-        val accepted = ProxyConnectionConfigFactory.from(
-            "vless://123e4567-e89b-12d3-a456-426614174000@edge.example:443?security=tls&fp=CHROME",
-        )
+        val accepted =
+            ProxyConnectionConfigFactory.from(
+                "vless://123e4567-e89b-12d3-a456-426614174000@edge.example:443?security=tls&fp=CHROME",
+            )
         assertEquals("chrome", accepted.fingerprint)
 
         assertThrows(IllegalArgumentException::class.java) {
@@ -84,8 +90,10 @@ class ProxyConnectionConfigFactoryTest {
 
     @Test
     fun mapsVmessFieldsAndAlterId() {
-        val json = """{"add":"vmess.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174001","aid":"2","net":"ws","tls":"tls","path":"/v"}"""
-        val link = "vmess://" + Base64.getEncoder().withoutPadding().encodeToString(json.toByteArray())
+        val json =
+            """{"add":"vmess.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174001","aid":"2","net":"ws","tls":"tls","path":"/v"}"""
+        val link =
+            "vmess://" + Base64.getEncoder().withoutPadding().encodeToString(json.toByteArray())
         val config = ProxyConnectionConfigFactory.from(link)
         assertEquals("123e4567-e89b-12d3-a456-426614174001", config.uuid)
         assertEquals(2, config.vmessAlterId)
@@ -97,8 +105,10 @@ class ProxyConnectionConfigFactoryTest {
     @Test
     fun validatesVmessSecurityAgainstPinnedSingBoxOutboundEnum() {
         fun link(security: String): String {
-            val json = """{"add":"vmess.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174001","aid":"0","scy":"$security"}"""
-            return "vmess://" + Base64.getEncoder().withoutPadding().encodeToString(json.toByteArray())
+            val json =
+                """{"add":"vmess.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174001","aid":"0","scy":"$security"}"""
+            return "vmess://" +
+                Base64.getEncoder().withoutPadding().encodeToString(json.toByteArray())
         }
 
         val accepted = ProxyConnectionConfigFactory.from(link("AES-128-CFB"))
@@ -113,22 +123,38 @@ class ProxyConnectionConfigFactoryTest {
 
     @Test
     fun validatesShadowsocksMethodsAgainstPinnedSingBoxOutboundEnum() {
-        val acceptedMethods = listOf(
-            "none",
-            "aes-128-gcm", "aes-192-gcm", "aes-256-gcm",
-            "chacha20-ietf-poly1305", "xchacha20-ietf-poly1305",
-            "2022-blake3-aes-128-gcm", "2022-blake3-aes-256-gcm",
-            "2022-blake3-chacha20-poly1305",
-            "aes-128-ctr", "aes-192-ctr", "aes-256-ctr",
-            "aes-128-cfb", "aes-192-cfb", "aes-256-cfb",
-            "rc4-md5", "chacha20-ietf", "xchacha20",
-        )
+        val acceptedMethods =
+            listOf(
+                "none",
+                "aes-128-gcm",
+                "aes-192-gcm",
+                "aes-256-gcm",
+                "chacha20-ietf-poly1305",
+                "xchacha20-ietf-poly1305",
+                "2022-blake3-aes-128-gcm",
+                "2022-blake3-aes-256-gcm",
+                "2022-blake3-chacha20-poly1305",
+                "aes-128-ctr",
+                "aes-192-ctr",
+                "aes-256-ctr",
+                "aes-128-cfb",
+                "aes-192-cfb",
+                "aes-256-cfb",
+                "rc4-md5",
+                "chacha20-ietf",
+                "xchacha20",
+            )
         acceptedMethods.forEach { method ->
-            val auth = Base64.getEncoder().withoutPadding().encodeToString("$method:secret".toByteArray())
-            assertEquals(method, ProxyConnectionConfigFactory.from("ss://$auth@node.example:8388").method)
+            val auth =
+                Base64.getEncoder().withoutPadding().encodeToString("$method:secret".toByteArray())
+            assertEquals(
+                method,
+                ProxyConnectionConfigFactory.from("ss://$auth@node.example:8388").method,
+            )
         }
 
-        val invalidAuth = Base64.getEncoder().withoutPadding().encodeToString("not-a-cipher:secret".toByteArray())
+        val invalidAuth =
+            Base64.getEncoder().withoutPadding().encodeToString("not-a-cipher:secret".toByteArray())
         assertThrows(IllegalArgumentException::class.java) {
             ProxyConnectionConfigFactory.from("ss://$invalidAuth@node.example:8388")
         }
@@ -136,7 +162,10 @@ class ProxyConnectionConfigFactoryTest {
 
     @Test
     fun mapsTrojanPasswordAsWholeUserInfoEvenWhenItContainsColon() {
-        val config = ProxyConnectionConfigFactory.from("trojan://part%3Asecret@node.example:443?sni=front.example")
+        val config =
+            ProxyConnectionConfigFactory.from(
+                "trojan://part%3Asecret@node.example:443?sni=front.example",
+            )
         assertEquals("part:secret", config.password)
         assertTrue(config.tlsEnabled)
     }
@@ -156,13 +185,17 @@ class ProxyConnectionConfigFactoryTest {
 
     @Test
     fun rejectsMalformedUuidForVlessVmessAndTuic() {
-        val invalidLinks = listOf(
-            "vless://not-a-uuid@node.example:443",
-            "tuic://not-a-uuid:secret@node.example:443",
-            "vmess://" + Base64.getEncoder().encodeToString(
-                """{"add":"vmess.example","port":"443","id":"not-a-uuid","aid":"0"}""".toByteArray(),
-            ),
-        )
+        val invalidLinks =
+            listOf(
+                "vless://not-a-uuid@node.example:443",
+                "tuic://not-a-uuid:secret@node.example:443",
+                "vmess://" +
+                    Base64.getEncoder()
+                        .encodeToString(
+                            """{"add":"vmess.example","port":"443","id":"not-a-uuid","aid":"0"}"""
+                                .toByteArray(),
+                        ),
+            )
         invalidLinks.forEach { link ->
             assertThrows(IllegalArgumentException::class.java) {
                 ProxyConnectionConfigFactory.from(link)
@@ -172,7 +205,8 @@ class ProxyConnectionConfigFactoryTest {
 
     @Test
     fun mapsShadowsocksMethodAndPassword() {
-        val auth = Base64.getEncoder().withoutPadding().encodeToString("aes-128-gcm:secret".toByteArray())
+        val auth =
+            Base64.getEncoder().withoutPadding().encodeToString("aes-128-gcm:secret".toByteArray())
         val config = ProxyConnectionConfigFactory.from("ss://$auth@node.example:8388")
         assertEquals("aes-128-gcm", config.method)
         assertEquals("secret", config.password)

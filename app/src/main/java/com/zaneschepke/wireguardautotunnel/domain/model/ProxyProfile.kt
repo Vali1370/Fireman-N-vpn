@@ -3,8 +3,8 @@ package com.zaneschepke.wireguardautotunnel.domain.model
 import java.util.UUID
 
 /**
- * A user-owned remote proxy profile. [configuration] is plaintext only in memory;
- * persistence encrypts it with an Android Keystore-backed key.
+ * A user-owned remote proxy profile. [configuration] is plaintext only in memory; persistence
+ * encrypts it with an Android Keystore-backed key.
  */
 data class ProxyProfile(
     val id: String = UUID.randomUUID().toString(),

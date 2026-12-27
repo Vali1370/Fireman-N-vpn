@@ -4,8 +4,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
-import io.github.g00fy2.quickie.ScanQRCode
-import io.github.g00fy2.quickie.QRResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,6 +40,8 @@ import com.zaneschepke.wireguardautotunnel.domain.model.ProxyShareLinkParser
 import com.zaneschepke.wireguardautotunnel.domain.repository.ProxyProfileRepository
 import com.zaneschepke.wireguardautotunnel.ui.common.label.GroupLabel
 import com.zaneschepke.wireguardautotunnel.ui.common.textbox.ConfigurationTextBox
+import io.github.g00fy2.quickie.QRResult
+import io.github.g00fy2.quickie.ScanQRCode
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.CancellationException
 import kotlinx.coroutines.launch
@@ -56,47 +56,50 @@ fun ProxyProfilesScreen(repository: ProxyProfileRepository = koinInject()) {
     var message by remember { mutableStateOf<String?>(null) }
     var isSaving by remember { mutableStateOf(false) }
 
-    val qrScanner = rememberLauncherForActivityResult(ScanQRCode()) { result ->
-        if (result is QRResult.QRSuccess) {
-            val scannedText = result.content.rawValue?.trim()
-            if (scannedText.isNullOrBlank()) {
-                message = context.getString(R.string.proxy_qr_empty)
-            } else {
+    val qrScanner =
+        rememberLauncherForActivityResult(ScanQRCode()) { result ->
+            if (result is QRResult.QRSuccess) {
+                val scannedText = result.content.rawValue?.trim()
+                if (scannedText.isNullOrBlank()) {
+                    message = context.getString(R.string.proxy_qr_empty)
+                } else {
+                    try {
+                        ProxyShareLinkParser.parse(scannedText)
+                        shareLink = scannedText
+                        message = context.getString(R.string.proxy_qr_loaded)
+                    } catch (error: IllegalArgumentException) {
+                        message = error.message ?: context.getString(R.string.proxy_qr_invalid)
+                    }
+                }
+            } else if (result is QRResult.QRError) {
+                message = context.getString(R.string.proxy_qr_scan_failed)
+            } else if (result is QRResult.QRMissingPermission) {
+                message = context.getString(R.string.proxy_qr_camera_permission)
+            }
+        }
+
+    val filePicker =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.OpenDocument(),
+        ) { uri: Uri? ->
+            if (uri != null) {
                 try {
-                    ProxyShareLinkParser.parse(scannedText)
-                    shareLink = scannedText
-                    message = context.getString(R.string.proxy_qr_loaded)
-                } catch (error: IllegalArgumentException) {
-                    message = error.message ?: context.getString(R.string.proxy_qr_invalid)
+                    val imported =
+                        context.contentResolver.openInputStream(uri)?.use {
+                            readBoundedText(it, MAX_IMPORT_BYTES)
+                        } ?: throw IllegalArgumentException("Could not open selected file")
+                    val candidate =
+                        imported.lineSequence().map(String::trim).firstOrNull { it.isNotEmpty() }
+                            ?: throw IllegalArgumentException("Selected file is empty")
+                    ProxyShareLinkParser.parse(candidate)
+                    shareLink = candidate
+                    message = context.getString(R.string.proxy_file_loaded)
+                } catch (error: Exception) {
+                    if (error is CancellationException) throw error
+                    message = error.message ?: context.getString(R.string.proxy_file_import_failed)
                 }
             }
-        } else if (result is QRResult.QRError) {
-            message = context.getString(R.string.proxy_qr_scan_failed)
-        } else if (result is QRResult.QRMissingPermission) {
-            message = context.getString(R.string.proxy_qr_camera_permission)
         }
-    }
-
-    val filePicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-    ) { uri: Uri? ->
-        if (uri != null) {
-            try {
-                val imported = context.contentResolver.openInputStream(uri)?.use {
-                    readBoundedText(it, MAX_IMPORT_BYTES)
-                } ?: throw IllegalArgumentException("Could not open selected file")
-                val candidate = imported.lineSequence().map(String::trim)
-                    .firstOrNull { it.isNotEmpty() }
-                    ?: throw IllegalArgumentException("Selected file is empty")
-                ProxyShareLinkParser.parse(candidate)
-                shareLink = candidate
-                message = context.getString(R.string.proxy_file_loaded)
-            } catch (error: Exception) {
-                if (error is CancellationException) throw error
-                message = error.message ?: context.getString(R.string.proxy_file_import_failed)
-            }
-        }
-    }
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -131,13 +134,15 @@ fun ProxyProfilesScreen(repository: ProxyProfileRepository = koinInject()) {
         ) {
             OutlinedButton(
                 onClick = {
-                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    val copiedText = clipboard.primaryClip
-                        ?.takeIf { it.itemCount > 0 }
-                        ?.getItemAt(0)
-                        ?.coerceToText(context)
-                        ?.toString()
-                        ?.trim()
+                    val clipboard =
+                        context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    val copiedText =
+                        clipboard.primaryClip
+                            ?.takeIf { it.itemCount > 0 }
+                            ?.getItemAt(0)
+                            ?.coerceToText(context)
+                            ?.toString()
+                            ?.trim()
                     if (copiedText.isNullOrBlank()) {
                         message = context.getString(R.string.proxy_clipboard_empty)
                     } else {
@@ -146,7 +151,9 @@ fun ProxyProfilesScreen(repository: ProxyProfileRepository = koinInject()) {
                             shareLink = copiedText
                             message = context.getString(R.string.proxy_clipboard_loaded)
                         } catch (error: IllegalArgumentException) {
-                            message = error.message ?: context.getString(R.string.proxy_file_import_failed)
+                            message =
+                                error.message
+                                    ?: context.getString(R.string.proxy_file_import_failed)
                         }
                     }
                 },
@@ -156,7 +163,9 @@ fun ProxyProfilesScreen(repository: ProxyProfileRepository = koinInject()) {
             }
             OutlinedButton(
                 onClick = {
-                    filePicker.launch(arrayOf("text/*", "application/json", "application/octet-stream"))
+                    filePicker.launch(
+                        arrayOf("text/*", "application/json", "application/octet-stream"),
+                    )
                 },
                 modifier = Modifier.weight(1f),
             ) {
@@ -165,12 +174,13 @@ fun ProxyProfilesScreen(repository: ProxyProfileRepository = koinInject()) {
         }
         Button(
             onClick = {
-                val parsed = try {
-                    ProxyShareLinkParser.parse(shareLink)
-                } catch (error: IllegalArgumentException) {
-                    message = error.message ?: "Invalid proxy link"
-                    return@Button
-                }
+                val parsed =
+                    try {
+                        ProxyShareLinkParser.parse(shareLink)
+                    } catch (error: IllegalArgumentException) {
+                        message = error.message ?: "Invalid proxy link"
+                        return@Button
+                    }
                 isSaving = true
                 scope.launch {
                     try {
@@ -204,14 +214,16 @@ fun ProxyProfilesScreen(repository: ProxyProfileRepository = koinInject()) {
         message?.let {
             Text(
                 text = it,
-                color = if (it.contains("saved", ignoreCase = true) ||
-                    it == context.getString(R.string.proxy_file_loaded) ||
-                    it == context.getString(R.string.proxy_clipboard_loaded)
-                ) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.error
-                },
+                color =
+                    if (
+                        it.contains("saved", ignoreCase = true) ||
+                            it == context.getString(R.string.proxy_file_loaded) ||
+                            it == context.getString(R.string.proxy_clipboard_loaded)
+                    ) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.error
+                    },
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -234,7 +246,8 @@ fun ProxyProfilesScreen(repository: ProxyProfileRepository = koinInject()) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(profile.name, style = MaterialTheme.typography.titleMedium)
                             Text(
-                                text = "${profile.protocol} • ${profile.endpointHost}:${profile.endpointPort}",
+                                text =
+                                    "${profile.protocol} • ${profile.endpointHost}:${profile.endpointPort}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

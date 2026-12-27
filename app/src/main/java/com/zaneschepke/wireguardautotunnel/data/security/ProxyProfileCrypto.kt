@@ -18,30 +18,32 @@ interface ProxyProfileCrypto {
 }
 
 /**
- * AES-256-GCM encryption backed by a non-exportable Android Keystore key.
- * Only ciphertext and the per-message IV are stored in the database.
+ * AES-256-GCM encryption backed by a non-exportable Android Keystore key. Only ciphertext and the
+ * per-message IV are stored in the database.
  */
 class AndroidKeystoreProxyProfileCrypto : ProxyProfileCrypto {
-    override fun encrypt(plaintext: String): EncryptedProxyConfig = synchronized(lock) {
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
-        val encrypted = cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8))
-        EncryptedProxyConfig(
-            ciphertext = Base64.encodeToString(encrypted, Base64.NO_WRAP),
-            iv = Base64.encodeToString(cipher.iv, Base64.NO_WRAP),
-        )
-    }
+    override fun encrypt(plaintext: String): EncryptedProxyConfig =
+        synchronized(lock) {
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+            val encrypted = cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8))
+            EncryptedProxyConfig(
+                ciphertext = Base64.encodeToString(encrypted, Base64.NO_WRAP),
+                iv = Base64.encodeToString(cipher.iv, Base64.NO_WRAP),
+            )
+        }
 
-    override fun decrypt(encrypted: EncryptedProxyConfig): String = synchronized(lock) {
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(
-            Cipher.DECRYPT_MODE,
-            getExistingKey(),
-            GCMParameterSpec(TAG_LENGTH_BITS, Base64.decode(encrypted.iv, Base64.NO_WRAP)),
-        )
-        val plaintext = cipher.doFinal(Base64.decode(encrypted.ciphertext, Base64.NO_WRAP))
-        String(plaintext, Charsets.UTF_8)
-    }
+    override fun decrypt(encrypted: EncryptedProxyConfig): String =
+        synchronized(lock) {
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(
+                Cipher.DECRYPT_MODE,
+                getExistingKey(),
+                GCMParameterSpec(TAG_LENGTH_BITS, Base64.decode(encrypted.iv, Base64.NO_WRAP)),
+            )
+            val plaintext = cipher.doFinal(Base64.decode(encrypted.ciphertext, Base64.NO_WRAP))
+            String(plaintext, Charsets.UTF_8)
+        }
 
     private fun getExistingKey(): SecretKey {
         val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
@@ -53,7 +55,9 @@ class AndroidKeystoreProxyProfileCrypto : ProxyProfileCrypto {
 
     private fun getOrCreateKey(): SecretKey {
         val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
-        (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let {
+            return it
+        }
 
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEY_STORE)
         generator.init(

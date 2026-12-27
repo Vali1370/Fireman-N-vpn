@@ -12,9 +12,9 @@ import kotlinx.coroutines.withContext
 /**
  * Serializes one VPN engine's start/stop lifecycle.
  *
- * Callbacks represent completed operations, not Android start/stop intents:
- * start succeeds only after core and TUN readiness; stop succeeds only after core,
- * monitors, descriptor, and owning service reach their terminal state.
+ * Callbacks represent completed operations, not Android start/stop intents: start succeeds only
+ * after core and TUN readiness; stop succeeds only after core, monitors, descriptor, and owning
+ * service reach their terminal state.
  *
  * Platform-independent: an Android Service adapter must own the callbacks and scope.
  */
@@ -39,7 +39,9 @@ class SerializedVpnEngineLifecycle(
             VpnEngineLifecycleState.STOPPING,
             VpnEngineLifecycleState.FAILED -> {
                 return@withLock Result.failure(
-                    IllegalStateException("VPN engine is ${mutableState.value}; cleanup is required before start"),
+                    IllegalStateException(
+                        "VPN engine is ${mutableState.value}; cleanup is required before start",
+                    ),
                 )
             }
         }
@@ -70,7 +72,8 @@ class SerializedVpnEngineLifecycle(
             } catch (cancelled: CancellationException) {
                 val recovered = retryCleanupAfterCancellation()
                 mutableState.value =
-                    if (recovered) VpnEngineLifecycleState.STOPPED else VpnEngineLifecycleState.FAILED
+                    if (recovered) VpnEngineLifecycleState.STOPPED
+                    else VpnEngineLifecycleState.FAILED
                 throw cancelled
             } catch (failure: Exception) {
                 Result.failure(failure)
@@ -97,14 +100,16 @@ class SerializedVpnEngineLifecycle(
             } catch (cancelled: CancellationException) {
                 val recovered = retryCleanupAfterCancellation()
                 mutableState.value =
-                    if (recovered) VpnEngineLifecycleState.STOPPED else VpnEngineLifecycleState.FAILED
+                    if (recovered) VpnEngineLifecycleState.STOPPED
+                    else VpnEngineLifecycleState.FAILED
                 throw cancelled
             } catch (failure: Exception) {
                 Result.failure(failure)
             }
 
         mutableState.value =
-            if (stopResult.isSuccess) VpnEngineLifecycleState.STOPPED else VpnEngineLifecycleState.FAILED
+            if (stopResult.isSuccess) VpnEngineLifecycleState.STOPPED
+            else VpnEngineLifecycleState.FAILED
         stopResult
     }
 }

@@ -16,7 +16,10 @@ class SerializedVpnEngineLifecycleTest {
         var starts = 0
         val lifecycle =
             SerializedVpnEngineLifecycle(
-                startEngine = { starts += 1; Result.success(Unit) },
+                startEngine = {
+                    starts += 1
+                    Result.success(Unit)
+                },
                 stopEngine = { Result.success(Unit) },
             )
 
@@ -32,7 +35,10 @@ class SerializedVpnEngineLifecycleTest {
         val lifecycle =
             SerializedVpnEngineLifecycle(
                 startEngine = { Result.success(Unit) },
-                stopEngine = { stops += 1; Result.success(Unit) },
+                stopEngine = {
+                    stops += 1
+                    Result.success(Unit)
+                },
             )
 
         assertTrue(lifecycle.start().isSuccess)
@@ -48,7 +54,10 @@ class SerializedVpnEngineLifecycleTest {
         val lifecycle =
             SerializedVpnEngineLifecycle(
                 startEngine = { Result.failure(IllegalStateException("TUN setup failed")) },
-                stopEngine = { cleanupCalls += 1; Result.success(Unit) },
+                stopEngine = {
+                    cleanupCalls += 1
+                    Result.success(Unit)
+                },
             )
 
         val result = lifecycle.start()
@@ -64,7 +73,10 @@ class SerializedVpnEngineLifecycleTest {
         var starts = 0
         val lifecycle =
             SerializedVpnEngineLifecycle(
-                startEngine = { starts += 1; Result.failure(IllegalStateException("start failed")) },
+                startEngine = {
+                    starts += 1
+                    Result.failure(IllegalStateException("start failed"))
+                },
                 stopEngine = { Result.failure(IllegalStateException("descriptor still open")) },
             )
 
@@ -82,7 +94,10 @@ class SerializedVpnEngineLifecycleTest {
         var starts = 0
         val lifecycle =
             SerializedVpnEngineLifecycle(
-                startEngine = { starts += 1; Result.failure(IllegalStateException("partial start")) },
+                startEngine = {
+                    starts += 1
+                    Result.failure(IllegalStateException("partial start"))
+                },
                 stopEngine = {
                     if (cleanupSucceeds) Result.success(Unit)
                     else Result.failure(IllegalStateException("cleanup failed"))
@@ -139,7 +154,6 @@ class SerializedVpnEngineLifecycleTest {
         assertEquals(2, stopCalls)
         assertEquals(VpnEngineLifecycleState.STOPPED, lifecycle.state.value)
     }
-
 
     @Test
     fun cancelledStartRunsNonCancellableCleanup() = runBlocking {
@@ -202,7 +216,6 @@ class SerializedVpnEngineLifecycleTest {
         assertEquals(VpnEngineLifecycleState.STOPPED, lifecycle.state.value)
     }
 
-
     @Test
     fun cancelledStopWithFailedRecoveryLeavesLifecycleFailedAndBlocksRestart() = runBlocking {
         val firstStopEntered = CompletableDeferred<Unit>()
@@ -211,7 +224,10 @@ class SerializedVpnEngineLifecycleTest {
         var starts = 0
         val lifecycle =
             SerializedVpnEngineLifecycle(
-                startEngine = { starts += 1; Result.success(Unit) },
+                startEngine = {
+                    starts += 1
+                    Result.success(Unit)
+                },
                 stopEngine = {
                     stopCalls += 1
                     if (stopCalls == 1) {
@@ -264,5 +280,4 @@ class SerializedVpnEngineLifecycleTest {
         assertTrue(lifecycle.start().isFailure)
         assertEquals(1, starts)
     }
-
 }

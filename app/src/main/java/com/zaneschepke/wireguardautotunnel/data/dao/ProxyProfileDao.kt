@@ -16,8 +16,7 @@ interface ProxyProfileDao {
     @Query("SELECT * FROM proxy_profile WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): ProxyProfileEntity?
 
-    @Query("DELETE FROM proxy_profile WHERE id = :id")
-    suspend fun deleteById(id: String)
+    @Query("DELETE FROM proxy_profile WHERE id = :id") suspend fun deleteById(id: String)
 
     @Query("UPDATE proxy_profile SET is_enabled = :enabled, updated_at = :updatedAt WHERE id = :id")
     suspend fun setEnabled(id: String, enabled: Boolean, updatedAt: Long)

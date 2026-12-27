@@ -12,8 +12,8 @@ import kotlinx.serialization.json.putJsonObject
 /**
  * Explicit platform inputs for a sing-box TUN inbound.
  *
- * Addresses and route policy are intentionally required from the Android adapter; this builder
- * does not guess interface addresses or silently choose a routing stack.
+ * Addresses and route policy are intentionally required from the Android adapter; this builder does
+ * not guess interface addresses or silently choose a routing stack.
  */
 data class SingBoxTunConfig(
     val addresses: List<String>,
@@ -59,21 +59,24 @@ data class SingBoxTunConfig(
                 ?.takeIf { it is Inet6Address }
         }
         val octets = value.split('.')
-        if (octets.size != 4 || octets.any { octet ->
-                octet.isEmpty() ||
-                    !octet.all { it in '0'..'9' } ||
-                    (octet.length > 1 && octet.startsWith('0')) ||
-                    octet.toIntOrNull()?.let { it in 0..255 } != true
-            }
-        ) return null
+        if (
+            octets.size != 4 ||
+                octets.any { octet ->
+                    octet.isEmpty() ||
+                        !octet.all { it in '0'..'9' } ||
+                        (octet.length > 1 && octet.startsWith('0')) ||
+                        octet.toIntOrNull()?.let { it in 0..255 } != true
+                }
+        )
+            return null
         val bytes = octets.map { it.toInt().toByte() }.toByteArray()
         return runCatching { InetAddress.getByAddress(bytes) }.getOrNull()
     }
 }
 
 /**
- * A numeric bootstrap DNS endpoint prevents a hostname resolver from depending on the proxy
- * whose endpoint may itself need resolving. The endpoint is an explicit user/app policy input.
+ * A numeric bootstrap DNS endpoint prevents a hostname resolver from depending on the proxy whose
+ * endpoint may itself need resolving. The endpoint is an explicit user/app policy input.
  */
 data class SingBoxBootstrapDns(
     val serverAddress: String,
@@ -96,13 +99,16 @@ data class SingBoxBootstrapDns(
                 ?.let { it is Inet6Address } == true
         }
         val octets = value.split('.')
-        if (octets.size != 4 || octets.any { octet ->
-                octet.isEmpty() ||
-                    !octet.all { it in '0'..'9' } ||
-                    (octet.length > 1 && octet.startsWith('0')) ||
-                    octet.toIntOrNull()?.let { it in 0..255 } != true
-            }
-        ) return false
+        if (
+            octets.size != 4 ||
+                octets.any { octet ->
+                    octet.isEmpty() ||
+                        !octet.all { it in '0'..'9' } ||
+                        (octet.length > 1 && octet.startsWith('0')) ||
+                        octet.toIntOrNull()?.let { it in 0..255 } != true
+                }
+        )
+            return false
         return true
     }
 }
@@ -111,8 +117,8 @@ data class SingBoxBootstrapDns(
  * Builds a complete sing-box top-level configuration around one validated proxy outbound.
  *
  * The generated JSON contains proxy credentials. Never log, persist in plaintext, or expose it
- * through analytics or UI diagnostics. Runtime parser validation against the shipped libbox
- * binary is still required before connecting this builder to a VPN service.
+ * through analytics or UI diagnostics. Runtime parser validation against the shipped libbox binary
+ * is still required before connecting this builder to a VPN service.
  */
 object SingBoxVpnConfigBuilder {
     fun build(
@@ -123,7 +129,11 @@ object SingBoxVpnConfigBuilder {
     ): JsonObject {
         require(outboundTag.isNotBlank()) { "Proxy outbound tag must not be blank" }
         val proxyDnsTag = "fireman-proxy-dns"
-        require(bootstrapDns.tag != outboundTag && proxyDnsTag != outboundTag && proxyDnsTag != bootstrapDns.tag) {
+        require(
+            bootstrapDns.tag != outboundTag &&
+                proxyDnsTag != outboundTag &&
+                proxyDnsTag != bootstrapDns.tag,
+        ) {
             "DNS server tags and proxy outbound tag must be different"
         }
 

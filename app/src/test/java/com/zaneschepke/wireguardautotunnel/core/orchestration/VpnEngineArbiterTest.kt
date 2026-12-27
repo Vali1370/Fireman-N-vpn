@@ -79,25 +79,24 @@ class VpnEngineArbiterTest {
         val lock = VpnEngineLock()
         val arbiter = VpnEngineArbiter(lock)
 
-        val result =
-            lock.withLock {
-                arbiter.switchToLocked(
-                    target = VpnEngine.SING_BOX,
-                    checkWireGuardHandoff = { Result.success(Unit) },
-                    stopWireGuard = {
-                        events += "stop-wireguard"
-                        Result.success(Unit)
-                    },
-                    stopSingBox = {
-                        events += "stop-singbox"
-                        Result.success(Unit)
-                    },
-                    startTarget = {
-                        events += "start-singbox"
-                        Result.success(Unit)
-                    },
-                )
-            }
+        val result = lock.withLock {
+            arbiter.switchToLocked(
+                target = VpnEngine.SING_BOX,
+                checkWireGuardHandoff = { Result.success(Unit) },
+                stopWireGuard = {
+                    events += "stop-wireguard"
+                    Result.success(Unit)
+                },
+                stopSingBox = {
+                    events += "stop-singbox"
+                    Result.success(Unit)
+                },
+                startTarget = {
+                    events += "start-singbox"
+                    Result.success(Unit)
+                },
+            )
+        }
 
         assertTrue(result.isSuccess)
         assertEquals(listOf("stop-wireguard", "start-singbox"), events)
@@ -109,19 +108,18 @@ class VpnEngineArbiterTest {
         val lock = VpnEngineLock()
         val arbiter = VpnEngineArbiter(lock)
 
-        val result =
-            lock.withLock {
-                arbiter.switchToLocked(
-                    target = VpnEngine.SING_BOX,
-                    checkWireGuardHandoff = { Result.success(Unit) },
-                    stopWireGuard = { Result.failure(IllegalStateException("TUN still active")) },
-                    stopSingBox = { Result.success(Unit) },
-                    startTarget = {
-                        targetStarted = true
-                        Result.success(Unit)
-                    },
-                )
-            }
+        val result = lock.withLock {
+            arbiter.switchToLocked(
+                target = VpnEngine.SING_BOX,
+                checkWireGuardHandoff = { Result.success(Unit) },
+                stopWireGuard = { Result.failure(IllegalStateException("TUN still active")) },
+                stopSingBox = { Result.success(Unit) },
+                startTarget = {
+                    targetStarted = true
+                    Result.success(Unit)
+                },
+            )
+        }
 
         assertTrue(result.isFailure)
         assertFalse(targetStarted)
@@ -211,5 +209,4 @@ class VpnEngineArbiterTest {
         assertTrue(result.isFailure)
         assertFalse(singBoxStarted)
     }
-
 }
