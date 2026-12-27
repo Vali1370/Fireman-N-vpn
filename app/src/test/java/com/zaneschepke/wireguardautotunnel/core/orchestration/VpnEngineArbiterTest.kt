@@ -16,6 +16,7 @@ class VpnEngineArbiterTest {
         val result =
             arbiter.switchTo(
                 target = VpnEngine.SING_BOX,
+                checkWireGuardHandoff = { Result.success(Unit) },
                 stopWireGuard = {
                     events += "stop-wireguard"
                     Result.success(Unit)
@@ -42,6 +43,7 @@ class VpnEngineArbiterTest {
         val result =
             arbiter.switchTo(
                 target = VpnEngine.WIREGUARD,
+                checkWireGuardHandoff = { Result.success(Unit) },
                 stopWireGuard = { Result.success(Unit) },
                 stopSingBox = { Result.failure(IllegalStateException("TUN still active")) },
                 startTarget = {
@@ -61,6 +63,7 @@ class VpnEngineArbiterTest {
         val result =
             arbiter.switchTo(
                 target = VpnEngine.SING_BOX,
+                checkWireGuardHandoff = { Result.success(Unit) },
                 stopWireGuard = { Result.success(Unit) },
                 stopSingBox = { Result.success(Unit) },
                 startTarget = { Result.failure(IllegalStateException("permission denied")) },
@@ -80,6 +83,7 @@ class VpnEngineArbiterTest {
             lock.withLock {
                 arbiter.switchToLocked(
                     target = VpnEngine.SING_BOX,
+                    checkWireGuardHandoff = { Result.success(Unit) },
                     stopWireGuard = {
                         events += "stop-wireguard"
                         Result.success(Unit)
@@ -109,6 +113,7 @@ class VpnEngineArbiterTest {
             lock.withLock {
                 arbiter.switchToLocked(
                     target = VpnEngine.SING_BOX,
+                    checkWireGuardHandoff = { Result.success(Unit) },
                     stopWireGuard = { Result.failure(IllegalStateException("TUN still active")) },
                     stopSingBox = { Result.success(Unit) },
                     startTarget = {
@@ -123,6 +128,68 @@ class VpnEngineArbiterTest {
     }
 
     @Test
+    fun doesNotStopWireGuardOrStartSingBoxWhenKillSwitchBlocksHandoff() = runBlocking {
+        var wireGuardStopped = false
+        var singBoxStarted = false
+        val arbiter = VpnEngineArbiter(VpnEngineLock())
+
+        val result =
+            arbiter.switchTo(
+                target = VpnEngine.SING_BOX,
+                checkWireGuardHandoff = {
+                    WireGuardHandoffGuard.check(killSwitchEnabled = true)
+                },
+                stopWireGuard = {
+                    wireGuardStopped = true
+                    Result.success(Unit)
+                },
+                stopSingBox = { Result.success(Unit) },
+                startTarget = {
+                    singBoxStarted = true
+                    Result.success(Unit)
+                },
+            )
+
+        assertTrue(result.isFailure)
+        assertEquals(
+            "Cannot hand off to another VPN engine while the WireGuard Kill Switch is active.",
+            result.exceptionOrNull()?.message,
+        )
+        assertFalse(wireGuardStopped)
+        assertFalse(singBoxStarted)
+    }
+
+    @Test
+    fun allowsWireGuardHandoffCheckWhenKillSwitchIsDisabled() = runBlocking {
+        val events = mutableListOf<String>()
+        val arbiter = VpnEngineArbiter(VpnEngineLock())
+
+        val result =
+            arbiter.switchTo(
+                target = VpnEngine.SING_BOX,
+                checkWireGuardHandoff = {
+                    events += "check-kill-switch"
+                    WireGuardHandoffGuard.check(killSwitchEnabled = false)
+                },
+                stopWireGuard = {
+                    events += "stop-wireguard"
+                    Result.success(Unit)
+                },
+                stopSingBox = { Result.success(Unit) },
+                startTarget = {
+                    events += "start-singbox"
+                    Result.success(Unit)
+                },
+            )
+
+        assertTrue(result.isSuccess)
+        assertEquals(
+            listOf("check-kill-switch", "stop-wireguard", "start-singbox"),
+            events,
+        )
+    }
+
+    @Test
     fun doesNotStartSingBoxWhenWireGuardShutdownFails() = runBlocking {
         var singBoxStarted = false
         val arbiter = VpnEngineArbiter(VpnEngineLock())
@@ -130,6 +197,7 @@ class VpnEngineArbiterTest {
         val result =
             arbiter.switchTo(
                 target = VpnEngine.SING_BOX,
+                checkWireGuardHandoff = { Result.success(Unit) },
                 stopWireGuard = {
                     Result.failure(IllegalStateException("WireGuard TUN still active"))
                 },
