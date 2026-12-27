@@ -25,6 +25,11 @@ licensee {
         because("FOSS library, but JitPack doesn't publish license metadata")
         allow("Apache-2.0")
     }
+
+    allowDependency("com.github.singbox-libbox", "libbox-android", "1.14.10") {
+        because("Pinned official libbox dependency; GPL-3.0 obligations must be reviewed before redistribution")
+        allow("GPL-3.0")
+    }
 }
 
 configure<ApplicationExtension> {
@@ -215,6 +220,8 @@ dependencies {
     implementation(project(":logcatter"))
     implementation(project(":networkmonitor"))
     implementation(libs.bundles.wgtunnel.core)
+    // Pinned official sing-box core; keep version and license review in sync.
+    implementation(libs.singbox.libbox)
 
     // Core foundations
     implementation(libs.bundles.androidx.core.full)
