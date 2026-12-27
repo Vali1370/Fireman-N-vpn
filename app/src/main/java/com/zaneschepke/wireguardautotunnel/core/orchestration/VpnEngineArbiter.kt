@@ -15,7 +15,6 @@ class VpnEngineArbiter(
     suspend fun switchTo(
         target: VpnEngine,
         checkWireGuardHandoff: suspend () -> Result<Unit>,
-        checkWireGuardHandoff: suspend () -> Result<Unit>,
         stopWireGuard: suspend () -> Result<Unit>,
         stopSingBox: suspend () -> Result<Unit>,
         startTarget: suspend () -> Result<Unit>,
@@ -34,6 +33,7 @@ class VpnEngineArbiter(
      */
     internal suspend fun switchToLocked(
         target: VpnEngine,
+        checkWireGuardHandoff: suspend () -> Result<Unit>,
         stopWireGuard: suspend () -> Result<Unit>,
         stopSingBox: suspend () -> Result<Unit>,
         startTarget: suspend () -> Result<Unit>,
