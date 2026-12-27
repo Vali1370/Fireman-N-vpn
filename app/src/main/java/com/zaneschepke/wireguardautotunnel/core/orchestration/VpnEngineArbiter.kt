@@ -14,11 +14,13 @@ class VpnEngineArbiter(
 ) {
     suspend fun switchTo(
         target: VpnEngine,
+        checkWireGuardHandoff: suspend () -> Result<Unit>,
+        checkWireGuardHandoff: suspend () -> Result<Unit>,
         stopWireGuard: suspend () -> Result<Unit>,
         stopSingBox: suspend () -> Result<Unit>,
         startTarget: suspend () -> Result<Unit>,
     ): Result<Unit> = lock.withLock {
-        switchToLocked(target, stopWireGuard, stopSingBox, startTarget)
+        switchToLocked(target, checkWireGuardHandoff, stopWireGuard, stopSingBox, startTarget)
     }
 
     /**
@@ -26,7 +28,9 @@ class VpnEngineArbiter(
      *
      * This method deliberately does not acquire the mutex. Only call it from a critical section
      * established by the same singleton lock, such as [TunnelCoordinator.exclusively].
-     * Shutdown callbacks must await actual service/TUN release; a stop intent is insufficient.
+     * For a sing-box target, [checkWireGuardHandoff] runs before WireGuard shutdown. It must read
+     * live Kill Switch state while this lock is held. Shutdown callbacks must await actual
+     * service/TUN release; a stop intent is insufficient.
      */
     internal suspend fun switchToLocked(
         target: VpnEngine,
@@ -35,6 +39,14 @@ class VpnEngineArbiter(
         startTarget: suspend () -> Result<Unit>,
     ): Result<Unit> {
         return try {
+            if (target == VpnEngine.SING_BOX) {
+                val handoffCheck = checkWireGuardHandoff()
+                val handoffFailure = handoffCheck.exceptionOrNull()
+                if (handoffFailure != null) {
+                    return Result.failure(handoffFailure)
+                }
+            }
+
             val stopOther =
                 when (target) {
                     VpnEngine.WIREGUARD -> stopSingBox
