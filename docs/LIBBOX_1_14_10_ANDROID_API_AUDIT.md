@@ -377,3 +377,66 @@ The exact generated Java signatures, including checked exceptions and return typ
 - Release APK/AAB build and device-level connect/disconnect/handoff: not verified.
 
 Do not replace the NoOp binding or expose a functional sing-box connect action until the dedicated service, full platform adapter, awaited cleanup, merged manifest review, and runtime tests are complete.
+
+
+## Android adapter implementation preflight — 2026-12-28
+
+The latest PR head was reviewed before beginning the Android service implementation.
+
+### Production wiring and Android ownership findings
+
+- `ExternalVpnEngineController` remains a shutdown-only bridge, and Koin still binds it to `NoOpExternalVpnEngineController`.
+- The app manifest has no dedicated sing-box `android.net.VpnService` declaration or `BIND_VPN_SERVICE` intent filter.
+- The existing `AutoTunnelService` is declared as a `specialUse` foreground monitor for network changes. It is not a VPN service and must not be repurposed.
+- The application uses Koin startup in `WireGuardAutoTunnel`; a future service adapter must be registered without creating an eager service/application dependency cycle.
+- `VpnEngineArbiter` and `SerializedVpnEngineLifecycle` define the intended lock order: singleton `VpnEngineLock`, then per-engine lifecycle mutex, then platform cleanup. Service callbacks must not recursively acquire either lock.
+- `TunOptions` must be translated into Android's `VpnService.Builder` without dropping MTU, IPv4/IPv6 addresses, included/excluded routes, DNS mode/servers, package allow/deny lists, strict-route behavior, or HTTP proxy policy.
+- A stop result is valid only after libbox core, monitors, TUN descriptor, and the owning Android service have completed teardown. A stop intent or a callback that only closes the descriptor is not enough to authorize WireGuard startup.
+
+### Exact generated PlatformInterface signatures
+
+The successful AAR audit job's `javap -public` output was re-read. The complete abstract surface for libbox 1.14.10 is:
+
+| Method | Generated Java signature |
+| --- | --- |
+| `autoDetectInterfaceControl` | `void autoDetectInterfaceControl(int) throws Exception` |
+| `cancelNotification` | `void cancelNotification(String, int) throws Exception` |
+| `checkPlatformShell` | `void checkPlatformShell() throws Exception` |
+| `clearDNSCache` | `void clearDNSCache()` |
+| `closeDefaultInterfaceMonitor` | `void closeDefaultInterfaceMonitor(InterfaceUpdateListener) throws Exception` |
+| `closeNeighborMonitor` | `void closeNeighborMonitor(NeighborUpdateListener) throws Exception` |
+| `createBridge` | `BridgeSession createBridge(BridgeOptions) throws Exception` |
+| `findConnectionOwner` | `ConnectionOwner findConnectionOwner(int, String, int, String, int) throws Exception` |
+| `getInterfaces` | `NetworkInterfaceIterator getInterfaces() throws Exception` |
+| `includeAllNetworks` | `boolean includeAllNetworks()` |
+| `localDNSTransport` | `LocalDNSTransport localDNSTransport()` |
+| `lookupSFTPServer` | `String lookupSFTPServer() throws Exception` |
+| `lookupUser` | `PlatformUser lookupUser(String) throws Exception` |
+| `openShellSession` | `ShellSession openShellSession(PlatformUser, String, StringIterator, String, int, int) throws Exception` |
+| `openTun` | `int openTun(TunOptions) throws Exception` |
+| `readSystemSSHHostKey` | `String readSystemSSHHostKey() throws Exception` |
+| `readWIFIState` | `WIFIState readWIFIState()` |
+| `registerMyInterface` | `void registerMyInterface(String)` |
+| `sendNotification` | `void sendNotification(Notification) throws Exception` |
+| `startDefaultInterfaceMonitor` | `void startDefaultInterfaceMonitor(InterfaceUpdateListener) throws Exception` |
+| `startNeighborMonitor` | `void startNeighborMonitor(NeighborUpdateListener) throws Exception` |
+| `tailscaleHostname` | `String tailscaleHostname()` |
+| `underAppStore` | `boolean underAppStore()` |
+| `underNetworkExtension` | `boolean underNetworkExtension()` |
+| `usePlatformAutoDetectInterfaceControl` | `boolean usePlatformAutoDetectInterfaceControl()` |
+| `usePlatformBridge` | `boolean usePlatformBridge()` |
+| `usePlatformShell` | `boolean usePlatformShell()` |
+
+The adapter must implement every abstract method. Optional shell, bridge, SFTP, and Tailscale capabilities must be explicitly reported as unsupported unless a real implementation is provided. Interface enumeration, connection-owner lookup, Wi-Fi state, DNS transport, and monitor callbacks must use real Android/platform state; fabricated placeholder network data is prohibited.
+
+### Implementation sequencing
+
+1. Add a dedicated Android VPN service and its manifest declaration only after the complete adapter and foreground-service behavior are defined.
+2. Implement and compile the full `PlatformInterface` adapter against the pinned 1.14.10 generated API.
+3. Build a TUN policy translator with explicit handling for every `TunOptions` field and tests for package and route rules.
+4. Own libbox setup, command-server and core lifecycle inside the dedicated service; expose readiness only after the core and TUN are active.
+5. Make teardown idempotent and await monitor shutdown, command-server closure, core shutdown, descriptor closure, and service termination before reporting success.
+6. Wire the production Koin controller and both directions of the shared arbiter only after those lifecycle guarantees exist.
+7. Run merged-manifest review, all flavor/ABI build checks, and device tests for connect, disconnect, revoke, process death, failed startup, and both engine handoff directions.
+
+No production Android service, platform adapter, manifest entry, or Koin replacement is introduced by this preflight. The latest PR run 52166184804 passed `unit_tests`, `format_check`, and `actions_lock`; manual-only AAR audit remains separately confirmed by run 52105504872. The PR remains Draft and unmerged.
