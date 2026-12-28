@@ -528,3 +528,45 @@ Do not add a public `start(configJson: String)` method to the existing shutdown-
 ### Explicit non-goals for this checkpoint
 
 No VPN service class, `PlatformInterface` implementation, `VpnService.Builder` translator, manifest entry, production Koin binding, or sing-box UI action is added by this checkpoint. This avoids creating a second owner of Android's VPN slot before startup and teardown are awaitable and tested.
+
+
+## Profile-to-service boundary review — 2026-12-29
+
+The profile loader and repository wiring were inspected after the preceding implementation checkpoint.
+
+### Confirmed existing profile path
+
+- `ProxyProfileRepository` is registered in `DatabaseModule` as `RoomProxyProfileRepository`.
+- `RoomProxyProfileRepository.getById()` decrypts the stored configuration through `ProxyProfileCrypto`; the Android implementation uses an Android Keystore AES-256-GCM key.
+- `ProxyProfileConnectionLoader` accepts only a profile ID, retrieves the domain profile, rejects disabled profiles, reparses the stored share link, and checks protocol/endpoint metadata before returning `ProxyConnectionConfig`.
+- The loader's result is secret-bearing in memory. It must never be put in an Intent extra, persisted in plaintext, logged, or sent to analytics.
+- The profile repository is already a singleton in the app's Koin database module, so a service created in the normal app process can resolve the same repository. A separate Android process would change that assumption and is not planned.
+
+### Required command boundary for the dedicated VPN service
+
+Use explicit service commands with a profile ID only:
+
+- `ACTION_START`: carries a validated, nonblank profile ID and a unique request ID. The service loads and validates the profile itself.
+- `ACTION_STOP`: requests idempotent shutdown for the currently owned session.
+- No command carries raw share links, passwords, UUIDs, private keys, or generated JSON.
+- A service-start request is not a connected signal. The controller must await a correlated startup result emitted only after permission, libbox core, and TUN readiness have all succeeded.
+- Startup failure must close any partially initialized core, command server, monitor, and TUN resources before reporting failure.
+- Stop must be idempotent and complete only after all owned resources are closed and the service has relinquished Android's VPN slot. Timeout or uncertain teardown must return failure and block the other engine from starting.
+- The service must not acquire `VpnEngineLock` from its lifecycle callbacks. The caller owns the lock while coordinating engine handoff; service internals use a separate lifecycle mutex and must avoid callback cycles.
+
+### TUN policy and platform adapter boundary
+
+The current complete-config builder accepts explicit TUN addresses, stack, auto-route, strict-route, route include/exclude lists, and DNS mode. It does not itself prove that Android's `VpnService.Builder` was configured equivalently. The Android adapter must be the source of truth for both the Android TUN and the JSON options passed to libbox.
+
+Before a service implementation can be considered safe, add tests that verify:
+- every supported `TunOptions` field has an explicit Android mapping or an explicit unsupported rejection;
+- package allow/deny rules cannot be combined or silently ignored;
+- IPv4 and IPv6 addresses/routes are handled consistently;
+- DNS hijack/native/disabled modes have matching Android DNS and route behavior;
+- the proxy endpoint and bootstrap DNS cannot loop into the tunnel;
+- protected sockets and interface auto-detection use actual Android network state;
+- partial startup and permission revocation close the TUN descriptor and all monitors.
+
+### Current gate
+
+The loader and its focused unit tests have been committed and read back from GitHub. No CI run has yet been returned for those commits. The service command boundary above is a design contract, not an implemented Android service. The manifest, NoOp Koin binding, and user-facing connect controls remain unchanged. Do not mark sing-box as connected or expose a functional connect action until the complete platform adapter, TUN mapping, awaited lifecycle, CI, merged-manifest and device checks pass.
