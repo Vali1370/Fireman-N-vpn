@@ -484,3 +484,47 @@ arbiter.switchToLocked(
 The `startTarget` and `stopSingBox` symbols above illustrate the integration contract; they are not currently wired production implementations. `ExternalVpnEngineController` is still bound to `NoOpExternalVpnEngineController`, and sing-box still has no registered Android VPN service adapter. Do not treat this guard as a complete engine integration or proof of TUN teardown. The callback must remain inside the same shared lock, and the WireGuard shutdown callback must still await a reliable VPN-service/TUN release signal before returning success.
 
 Unit coverage was added for both critical cases: when Kill Switch is enabled, neither WireGuard shutdown nor sing-box startup is called; when disabled, the check precedes WireGuard shutdown and sing-box startup. These tests have been authored but are not yet confirmed by CI.
+
+
+## Current implementation checkpoint and next safe code boundary — 2026-12-29
+
+This section supersedes older status statements above where they say that libbox has not been added, its AAR has not been inspected, or JVM tests have not run. Those statements describe earlier checkpoints.
+
+### Confirmed current repository state
+
+- The app declares `implementation(libs.singbox.libbox)`, pinned to official libbox Android `1.14.10`.
+- The exact official AAR was downloaded by the manual artifact-audit workflow, its published SHA-256 was verified, and its four native ABI entries were checked. The generated Java API was inspected with `javap -public`.
+- The F-Droid debug unit-test task has passed in GitHub Actions, including Kotlin and Java compilation against the dependency. This does not prove a release APK/AAB build or runtime service integration.
+- The current `ExternalVpnEngineController` exposes only `stopIfRunning()`; Koin still binds it to `NoOpExternalVpnEngineController`.
+- `TunnelCoordinator.startTunnelInternal()` calls that shutdown-only bridge before WireGuard startup. There is currently no production sing-box start use case or service controller.
+- `VpnEngineArbiter` has a tested, lock-aware handoff primitive, but the illustrative sing-box start call in earlier sections is not a real call site.
+- The app manifest declares `AutoTunnelService` as a `specialUse` foreground monitor. It is not a VPN service. The WireGuard VPN service is contributed by the pinned backend dependency's manifest; it must not be duplicated or manipulated directly.
+- App target SDK is read from the version catalog. Any new service must be evaluated against the actual target-SDK foreground-service and notification requirements, and the merged manifest must be inspected for each flavor.
+
+### Important missing application-level operation
+
+The existing controller is deliberately a shutdown bridge, not a complete engine API. Before a UI can start sing-box, the app needs a production-owned operation that:
+
+1. accepts a selected, validated profile identity rather than logging or passing secret-bearing configuration through intents;
+2. loads/decrypts the profile in the service process or a tightly scoped in-process boundary;
+3. builds and validates the complete 1.14.10 configuration in memory;
+4. requests the shared arbiter to stop the other engine and start sing-box under the same ownership lock;
+5. reports connected only after Android grants the VPN service and libbox confirms core/TUN readiness;
+6. exposes an awaited stop operation that returns success only after libbox, monitors, descriptor and Android service teardown have completed.
+
+Do not add a public `start(configJson: String)` method to the existing shutdown-only controller as a shortcut. Raw JSON may contain credentials, and Android service intents are not an appropriate transport for it. A profile-ID command with service-side repository lookup is the preferred boundary, provided the existing repository can be safely injected into the service.
+
+### Safe implementation order
+
+1. Inspect the existing profile repository, profile identifier type, encryption/decryption API, outbound builder and complete-config builder. Reuse the established domain types; do not invent a parallel credential store.
+2. Define a small application-owned sing-box service contract using the existing profile identifier and explicit lifecycle result/state types.
+3. Implement the dedicated `VpnService` as the sole owner of the libbox command server, TUN descriptor and platform callbacks. The service must own a bounded startup/stop handshake; a started service intent is not readiness.
+4. Implement all 27 methods of the exact generated `PlatformInterface`. Unsupported optional capabilities must return explicit unsupported behavior consistent with libbox's contract; required network and TUN callbacks must be real.
+5. Implement TUN policy translation and tests before enabling any route. Include API-level behavior for route exclusions, package filters, DNS mode, IPv4/IPv6, and socket protection.
+6. Integrate the service contract with the shared arbiter and the live Kill Switch guard. A Kill Switch-enabled WireGuard state remains a hard block; never auto-disable it.
+7. Only after the above compiles and passes tests, replace the Koin NoOp binding, add the service manifest entry, and expose the sing-box start UI.
+8. Verify merged manifests for F-Droid, Google and standalone flavors; build all intended ARM variants; run instrumentation and real-device handoff tests.
+
+### Explicit non-goals for this checkpoint
+
+No VPN service class, `PlatformInterface` implementation, `VpnService.Builder` translator, manifest entry, production Koin binding, or sing-box UI action is added by this checkpoint. This avoids creating a second owner of Android's VPN slot before startup and teardown are awaitable and tested.
