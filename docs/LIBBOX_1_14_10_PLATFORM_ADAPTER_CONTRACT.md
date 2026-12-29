@@ -90,3 +90,17 @@ The pinned reference Android client source was inspected for behavioral details,
 - HTTP proxy disabled means no proxy is installed. Enabled proxy settings are accepted only when the server, port, bypass list, and required match semantics can be represented accurately on the current API level.
 - Strict-route mode has explicit expected behavior and negative tests for any unsupported combination.
 - Repeated access to an iterator cannot produce different policy due to accidental double-consumption.
+
+## Generated TUN iterator API verified from the pinned AAR
+
+The PR workflow now runs the AAR checksum/ABI/API audit on pull requests. On 2026-12-29, the audit completed successfully for libbox 1.14.10 and `javap -public` confirmed these exact generated Java contracts:
+
+- `RoutePrefix`: public constructor; `address(): String`, `mask(): String`, `prefix(): int`, and `string(): String`.
+- `RoutePrefixIterator`: `hasNext(): boolean` and `next(): RoutePrefix`.
+- `StringIterator`: `hasNext(): boolean`, `len(): int`, and `next(): String`.
+- `StringBox`: `getValue(): String` and `setValue(String)`.
+- `TunOptions.getDNSMode()` returns `StringBox`; DNS servers, package lists, proxy domain lists, and all IPv4/IPv6 address/route collections are exposed through the iterator interfaces above.
+
+The iterator APIs expose no reset/rewind operation. Treat each returned iterator as single-pass: snapshot it once, validate the snapshot, then build Android state only from the immutable snapshot. The `len()` method on `StringIterator` is available, but it must not be treated as a substitute for iterating and validating the actual values.
+
+The successful audit verifies the published AAR checksum, the four expected native ABI entries, and the selected generated API classes. It does not prove that the Android VPN service exists, that TUN policy is correct on a device, or that a live proxy connection works.
