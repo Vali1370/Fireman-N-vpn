@@ -67,3 +67,26 @@ All of these accessors must be considered by the TUN translator. The translator 
 5. Replace the no-op controller only after both handoff directions pass unit and device tests.
 
 Until those gates pass, the sing-box engine must remain unavailable as a production Connect action.
+
+## Reference-source findings that Fireman must handle deliberately
+
+The pinned reference Android client source was inspected for behavioral details, but its implementation is not copied. Several behaviors must not be inherited blindly:
+
+- The reference service consumes `inet4RouteAddress` / `inet6RouteAddress` and `inet4RouteExcludeAddress` / `inet6RouteExcludeAddress` on Android 13+; on older releases it consumes `inet4RouteRange` / `inet6RouteRange`. Fireman must choose the correct getter family for the runtime API level and must not silently omit exclusions on older releases.
+- The reference service uses a default route when an explicit route iterator is empty and an interface address family is present. Fireman must make that fallback an explicit, tested policy; it must obtain a fresh iterator for each independent inspection rather than relying on an iterator after it has been consumed.
+- The reference implementation reads the DNS mode and adds DNS servers only when DNS mode is not disabled. Fireman must preserve that condition and validate every supplied server before passing it to Android.
+- The reference implementation catches `NameNotFoundException` while adding allowed/disallowed packages and continues. Fireman must not silently skip a requested package rule: it should report a structured startup failure (or apply a documented, user-visible policy) so the effective app-routing scope cannot quietly broaden.
+- The reference service exposes the HTTP proxy only on Android 10+ and uses the bypass-domain list. It does not demonstrate enforcement of the match-domain list in the Android system proxy. Fireman must not claim match-domain enforcement unless it implements and tests it independently; unsupported semantics must fail clearly or be surfaced as unsupported.
+- Although `getStrictRoute()` exists in the 1.14.10 `TunOptions` API, the inspected reference `openTun` implementation does not visibly branch on it. Fireman must define and test strict-route behavior explicitly instead of assuming the reference implementation covers it.
+- Each iterator is stateful. Code must not consume an iterator while validating and then expect it to still contain values during builder application. Snapshot each getter exactly once into immutable values, or obtain a fresh iterator from the getter for each pass if the generated API guarantees a new iterator.
+
+## Adapter acceptance tests before service integration
+
+- Explicit IPv4 and IPv6 route lists are translated without loss on Android 13+.
+- Legacy IPv4 and IPv6 route ranges are translated on API 26–32, with exclusions handled according to a tested supported strategy; if exact exclusion semantics cannot be preserved, startup fails rather than widening traffic capture.
+- Empty explicit route lists produce only the documented default-route fallback, independently for each address family.
+- Disabled DNS mode results in no Android DNS server additions; enabled modes preserve all validated supplied DNS servers.
+- A missing package in either allow or deny list cannot be silently ignored.
+- HTTP proxy disabled means no proxy is installed. Enabled proxy settings are accepted only when the server, port, bypass list, and required match semantics can be represented accurately on the current API level.
+- Strict-route mode has explicit expected behavior and negative tests for any unsupported combination.
+- Repeated access to an iterator cannot produce different policy due to accidental double-consumption.
