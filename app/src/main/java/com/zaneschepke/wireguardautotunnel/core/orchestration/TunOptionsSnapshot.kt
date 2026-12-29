@@ -41,15 +41,24 @@ internal data class TunOptionsSnapshot(
             TunOptionsSnapshot(
                 autoRoute = options.getAutoRoute(),
                 strictRoute = options.getStrictRoute(),
-                dnsMode = requireNotNull(options.getDNSMode()) { "libbox DNS mode is missing" }.getValue(),
+                dnsMode =
+                    requireNotNull(options.getDNSMode()) {
+                        "libbox DNS mode is missing"
+                    }.getValue(),
                 dnsServers = snapshotStringIterator(
-                    requireNotNull(options.getDNSServerAddress()) { "libbox DNS server iterator is missing" },
+                    requireNotNull(options.getDNSServerAddress()) {
+                        "libbox DNS server iterator is missing"
+                    },
                 ),
                 ipv4Addresses = snapshotRouteIterator(
-                    requireNotNull(options.getInet4Address()) { "libbox IPv4 address iterator is missing" },
+                    requireNotNull(options.getInet4Address()) {
+                        "libbox IPv4 address iterator is missing"
+                    },
                 ),
                 ipv4RouteAddresses = snapshotRouteIterator(
-                    requireNotNull(options.getInet4RouteAddress()) { "libbox IPv4 route iterator is missing" },
+                    requireNotNull(options.getInet4RouteAddress()) {
+                        "libbox IPv4 route iterator is missing"
+                    },
                 ),
                 ipv4RouteExclusions = snapshotRouteIterator(
                     requireNotNull(options.getInet4RouteExcludeAddress()) {
@@ -57,13 +66,19 @@ internal data class TunOptionsSnapshot(
                     },
                 ),
                 ipv4RouteRanges = snapshotRouteIterator(
-                    requireNotNull(options.getInet4RouteRange()) { "libbox IPv4 route-range iterator is missing" },
+                    requireNotNull(options.getInet4RouteRange()) {
+                        "libbox IPv4 route-range iterator is missing"
+                    },
                 ),
                 ipv6Addresses = snapshotRouteIterator(
-                    requireNotNull(options.getInet6Address()) { "libbox IPv6 address iterator is missing" },
+                    requireNotNull(options.getInet6Address()) {
+                        "libbox IPv6 address iterator is missing"
+                    },
                 ),
                 ipv6RouteAddresses = snapshotRouteIterator(
-                    requireNotNull(options.getInet6RouteAddress()) { "libbox IPv6 route iterator is missing" },
+                    requireNotNull(options.getInet6RouteAddress()) {
+                        "libbox IPv6 route iterator is missing"
+                    },
                 ),
                 ipv6RouteExclusions = snapshotRouteIterator(
                     requireNotNull(options.getInet6RouteExcludeAddress()) {
@@ -71,13 +86,19 @@ internal data class TunOptionsSnapshot(
                     },
                 ),
                 ipv6RouteRanges = snapshotRouteIterator(
-                    requireNotNull(options.getInet6RouteRange()) { "libbox IPv6 route-range iterator is missing" },
+                    requireNotNull(options.getInet6RouteRange()) {
+                        "libbox IPv6 route-range iterator is missing"
+                    },
                 ),
                 includedPackages = snapshotStringIterator(
-                    requireNotNull(options.getIncludePackage()) { "libbox included-package iterator is missing" },
+                    requireNotNull(options.getIncludePackage()) {
+                        "libbox included-package iterator is missing"
+                    },
                 ),
                 excludedPackages = snapshotStringIterator(
-                    requireNotNull(options.getExcludePackage()) { "libbox excluded-package iterator is missing" },
+                    requireNotNull(options.getExcludePackage()) {
+                        "libbox excluded-package iterator is missing"
+                    },
                 ),
                 httpProxyEnabled = options.isHTTPProxyEnabled(),
                 httpProxyServer = options.getHTTPProxyServer(),
