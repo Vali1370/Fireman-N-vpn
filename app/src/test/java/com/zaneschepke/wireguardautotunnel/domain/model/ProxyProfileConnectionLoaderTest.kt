@@ -32,60 +32,63 @@ class ProxyProfileConnectionLoaderTest {
 
     @Test
     fun rejectsDisabledProfile() {
-        assertThrows(IllegalArgumentException::class.java) {
-            runBlocking {
-                val profile =
-                    ProxyProfile(
-                        id = "profile-1",
-                        name = "Disabled",
-                        protocol = ProxyProtocol.VLESS,
-                        configuration = validLink,
-                        enabled = false,
-                    )
-                ProxyProfileConnectionLoader(FakeRepository(profile)).load(profile.id)
-            }
+        assertSuspendThrows(IllegalArgumentException::class.java) {
+            val profile =
+                ProxyProfile(
+                    id = "profile-1",
+                    name = "Disabled",
+                    protocol = ProxyProtocol.VLESS,
+                    configuration = validLink,
+                    enabled = false,
+                )
+            ProxyProfileConnectionLoader(FakeRepository(profile)).load(profile.id)
         }
     }
 
     @Test
     fun rejectsStoredProtocolMismatch() {
-        assertThrows(IllegalArgumentException::class.java) {
-            runBlocking {
-                val profile =
-                    ProxyProfile(
-                        id = "profile-1",
-                        name = "Mismatch",
-                        protocol = ProxyProtocol.TROJAN,
-                        configuration = validLink,
-                    )
-                ProxyProfileConnectionLoader(FakeRepository(profile)).load(profile.id)
-            }
+        assertSuspendThrows(IllegalArgumentException::class.java) {
+            val profile =
+                ProxyProfile(
+                    id = "profile-1",
+                    name = "Mismatch",
+                    protocol = ProxyProtocol.TROJAN,
+                    configuration = validLink,
+                )
+            ProxyProfileConnectionLoader(FakeRepository(profile)).load(profile.id)
         }
     }
 
     @Test
     fun rejectsStoredEndpointMismatch() {
-        assertThrows(IllegalArgumentException::class.java) {
-            runBlocking {
-                val profile =
-                    ProxyProfile(
-                        id = "profile-1",
-                        name = "Mismatch",
-                        protocol = ProxyProtocol.VLESS,
-                        configuration = validLink,
-                        endpointHost = "other.example",
-                        endpointPort = 443,
-                    )
-                ProxyProfileConnectionLoader(FakeRepository(profile)).load(profile.id)
-            }
+        assertSuspendThrows(IllegalArgumentException::class.java) {
+            val profile =
+                ProxyProfile(
+                    id = "profile-1",
+                    name = "Mismatch",
+                    protocol = ProxyProtocol.VLESS,
+                    configuration = validLink,
+                    endpointHost = "other.example",
+                    endpointPort = 443,
+                )
+            ProxyProfileConnectionLoader(FakeRepository(profile)).load(profile.id)
         }
     }
 
     @Test
     fun rejectsUnknownProfile() {
-        assertThrows(NoSuchElementException::class.java) {
+        assertSuspendThrows(NoSuchElementException::class.java) {
+            ProxyProfileConnectionLoader(FakeRepository(null)).load("missing")
+        }
+    }
+
+    private fun assertSuspendThrows(
+        exceptionClass: Class<out Throwable>,
+        block: suspend () -> Unit,
+    ) {
+        assertThrows(exceptionClass) {
             runBlocking {
-                ProxyProfileConnectionLoader(FakeRepository(null)).load("missing")
+                block()
             }
         }
     }
@@ -95,8 +98,7 @@ class ProxyProfileConnectionLoaderTest {
     ) : ProxyProfileRepository {
         override val profiles: Flow<List<ProxyProfile>> = emptyFlow()
 
-        override suspend fun getById(id: String): ProxyProfile? =
-            profile?.takeIf { it.id == id }
+        override suspend fun getById(id: String): ProxyProfile? = profile?.takeIf { it.id == id }
 
         override suspend fun save(profile: ProxyProfile) = Unit
 
