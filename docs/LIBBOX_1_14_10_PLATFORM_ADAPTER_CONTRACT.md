@@ -104,3 +104,15 @@ The PR workflow now runs the AAR checksum/ABI/API audit on pull requests. On 202
 The iterator APIs expose no reset/rewind operation. Treat each returned iterator as single-pass: snapshot it once, validate the snapshot, then build Android state only from the immutable snapshot. The `len()` method on `StringIterator` is available, but it must not be treated as a substitute for iterating and validating the actual values.
 
 The successful audit verifies the published AAR checksum, the four expected native ABI entries, and the selected generated API classes. It does not prove that the Android VPN service exists, that TUN policy is correct on a device, or that a live proxy connection works.
+
+## Initial immutable TUN-options snapshot
+
+The first adapter implementation slice is now present in `TunOptionsSnapshot.kt`.
+
+- It copies every getter group from the pinned `TunOptions` interface: auto-route and strict-route flags, DNS mode and servers, IPv4/IPv6 interface addresses/routes/exclusions/ranges, included/excluded packages, HTTP proxy settings and domains, and MTU.
+- Every generated iterator is exhausted once and copied to an independent Kotlin list. The snapshot keeps route entries in libbox's canonical `RoutePrefix.string()` form.
+- Required iterator/value wrappers are checked for null rather than silently treated as empty configuration.
+- A focused JVM test verifies string iterator exhaustion and that the resulting snapshot remains independently reusable.
+- This is intentionally only a data-capture layer. It does not yet validate IP/CIDR syntax, choose API-level route behavior, apply DNS/package/proxy policy, open a TUN, or claim strict-route support. Those remain separate translator and Android-service gates.
+
+The implementation is compiled and tested by the PR workflow before further adapter work is layered on top.
