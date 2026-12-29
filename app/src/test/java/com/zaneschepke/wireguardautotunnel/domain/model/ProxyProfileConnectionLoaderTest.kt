@@ -31,57 +31,62 @@ class ProxyProfileConnectionLoaderTest {
     }
 
     @Test
-    fun rejectsDisabledProfile() = runBlocking {
-        val profile =
-            ProxyProfile(
-                id = "profile-1",
-                name = "Disabled",
-                protocol = ProxyProtocol.VLESS,
-                configuration = validLink,
-                enabled = false,
-            )
-
+    fun rejectsDisabledProfile() {
         assertThrows(IllegalArgumentException::class.java) {
-            runBlocking { ProxyProfileConnectionLoader(FakeRepository(profile)).load(profile.id) }
+            runBlocking {
+                val profile =
+                    ProxyProfile(
+                        id = "profile-1",
+                        name = "Disabled",
+                        protocol = ProxyProtocol.VLESS,
+                        configuration = validLink,
+                        enabled = false,
+                    )
+                ProxyProfileConnectionLoader(FakeRepository(profile)).load(profile.id)
+            }
         }
     }
 
     @Test
-    fun rejectsStoredProtocolMismatch() = runBlocking {
-        val profile =
-            ProxyProfile(
-                id = "profile-1",
-                name = "Mismatch",
-                protocol = ProxyProtocol.TROJAN,
-                configuration = validLink,
-            )
-
+    fun rejectsStoredProtocolMismatch() {
         assertThrows(IllegalArgumentException::class.java) {
-            runBlocking { ProxyProfileConnectionLoader(FakeRepository(profile)).load(profile.id) }
+            runBlocking {
+                val profile =
+                    ProxyProfile(
+                        id = "profile-1",
+                        name = "Mismatch",
+                        protocol = ProxyProtocol.TROJAN,
+                        configuration = validLink,
+                    )
+                ProxyProfileConnectionLoader(FakeRepository(profile)).load(profile.id)
+            }
         }
     }
 
     @Test
-    fun rejectsStoredEndpointMismatch() = runBlocking {
-        val profile =
-            ProxyProfile(
-                id = "profile-1",
-                name = "Mismatch",
-                protocol = ProxyProtocol.VLESS,
-                configuration = validLink,
-                endpointHost = "other.example",
-                endpointPort = 443,
-            )
-
+    fun rejectsStoredEndpointMismatch() {
         assertThrows(IllegalArgumentException::class.java) {
-            runBlocking { ProxyProfileConnectionLoader(FakeRepository(profile)).load(profile.id) }
+            runBlocking {
+                val profile =
+                    ProxyProfile(
+                        id = "profile-1",
+                        name = "Mismatch",
+                        protocol = ProxyProtocol.VLESS,
+                        configuration = validLink,
+                        endpointHost = "other.example",
+                        endpointPort = 443,
+                    )
+                ProxyProfileConnectionLoader(FakeRepository(profile)).load(profile.id)
+            }
         }
     }
 
     @Test
-    fun rejectsUnknownProfile() = runBlocking {
+    fun rejectsUnknownProfile() {
         assertThrows(NoSuchElementException::class.java) {
-            runBlocking { ProxyProfileConnectionLoader(FakeRepository(null)).load("missing") }
+            runBlocking {
+                ProxyProfileConnectionLoader(FakeRepository(null)).load("missing")
+            }
         }
     }
 
