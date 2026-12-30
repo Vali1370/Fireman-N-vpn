@@ -116,3 +116,21 @@ The first adapter implementation slice is now present in `TunOptionsSnapshot.kt`
 - This is intentionally only a data-capture layer. It does not yet validate IP/CIDR syntax, choose API-level route behavior, apply DNS/package/proxy policy, open a TUN, or claim strict-route support. Those remain separate translator and Android-service gates.
 
 The implementation is compiled and tested by the PR workflow before further adapter work is layered on top.
+
+
+## Fail-closed Android TUN preflight slice
+
+AndroidTunOptionsPreflight is now the first policy gate after TunOptionsSnapshot and before any future VpnService.Builder mutation. It is intentionally not an Android service or TUN builder.
+
+The preflight currently checks:
+
+- Android API level against the app's minimum, TUN MTU bounds, presence of at least one interface address, numeric IP/CIDR syntax, address-family consistency, and IPv6's minimum MTU.
+- The supported libbox DNS mode set. When Android DNS is required by an enabled auto-route policy, every supplied DNS server must be a numeric IP literal; hostnames are rejected rather than implicitly resolved.
+- Android's mutually exclusive allowed-application and disallowed-application lists, and rejects package filtering when auto-route is disabled.
+- The API 26–32 legacy route-range path: if explicit routes or exclusions were requested, the corresponding precomputed libbox route-range list must be present. This avoids silently falling back to a broad default route when the legacy route-range iterator is missing.
+- Strict-route requests are rejected until Fireman has a tested Android implementation for their exact semantics.
+- HTTP proxy API availability, server/port validity, and rejection of match-domain rules that Android's system proxy cannot enforce.
+
+Focused JVM tests were added for valid IPv4 options and the strict-route, legacy-route, mixed package-list, non-numeric DNS, and unsupported HTTP match-domain failure cases. These tests have been committed but are not yet confirmed by CI.
+
+This preflight is deliberately conservative. It does not yet apply VpnService.Builder settings, verify that package names exist on the device, prove that libbox's legacy route ranges encode every exclusion correctly, or establish a TUN descriptor. The next implementation slice must add an API-level-aware builder translator and tests before a dedicated VpnService is exposed.
