@@ -41,77 +41,109 @@ internal data class TunOptionsSnapshot(
             TunOptionsSnapshot(
                 autoRoute = options.getAutoRoute(),
                 strictRoute = options.getStrictRoute(),
-                dnsMode = (options.getDNSMode() ?: error("libbox DNS mode is missing")).getValue(),
+                dnsMode = requireLibboxValue(options.getDNSMode(), "libbox DNS mode").getValue(),
                 dnsServers =
                     snapshotStringIterator(
-                        options.getDNSServerAddress()
-                            ?: error("libbox DNS server iterator is missing"),
+                        requireLibboxValue(
+                            options.getDNSServerAddress(),
+                            "libbox DNS server iterator",
+                        ),
                     ),
                 ipv4Addresses =
                     snapshotRouteIterator(
-                        options.getInet4Address() ?: error("libbox IPv4 address iterator is missing"),
+                        requireLibboxValue(
+                            options.getInet4Address(),
+                            "libbox IPv4 address iterator",
+                        ),
                     ),
                 ipv4RouteAddresses =
                     snapshotRouteIterator(
-                        options.getInet4RouteAddress()
-                            ?: error("libbox IPv4 route iterator is missing"),
+                        requireLibboxValue(
+                            options.getInet4RouteAddress(),
+                            "libbox IPv4 route iterator",
+                        ),
                     ),
                 ipv4RouteExclusions =
                     snapshotRouteIterator(
-                        options.getInet4RouteExcludeAddress()
-                            ?: error("libbox IPv4 route-exclusion iterator is missing"),
+                        requireLibboxValue(
+                            options.getInet4RouteExcludeAddress(),
+                            "libbox IPv4 route-exclusion iterator",
+                        ),
                     ),
                 ipv4RouteRanges =
                     snapshotRouteIterator(
-                        options.getInet4RouteRange()
-                            ?: error("libbox IPv4 route-range iterator is missing"),
+                        requireLibboxValue(
+                            options.getInet4RouteRange(),
+                            "libbox IPv4 route-range iterator",
+                        ),
                     ),
                 ipv6Addresses =
                     snapshotRouteIterator(
-                        options.getInet6Address() ?: error("libbox IPv6 address iterator is missing"),
+                        requireLibboxValue(
+                            options.getInet6Address(),
+                            "libbox IPv6 address iterator",
+                        ),
                     ),
                 ipv6RouteAddresses =
                     snapshotRouteIterator(
-                        options.getInet6RouteAddress()
-                            ?: error("libbox IPv6 route iterator is missing"),
+                        requireLibboxValue(
+                            options.getInet6RouteAddress(),
+                            "libbox IPv6 route iterator",
+                        ),
                     ),
                 ipv6RouteExclusions =
                     snapshotRouteIterator(
-                        options.getInet6RouteExcludeAddress()
-                            ?: error("libbox IPv6 route-exclusion iterator is missing"),
+                        requireLibboxValue(
+                            options.getInet6RouteExcludeAddress(),
+                            "libbox IPv6 route-exclusion iterator",
+                        ),
                     ),
                 ipv6RouteRanges =
                     snapshotRouteIterator(
-                        options.getInet6RouteRange()
-                            ?: error("libbox IPv6 route-range iterator is missing"),
+                        requireLibboxValue(
+                            options.getInet6RouteRange(),
+                            "libbox IPv6 route-range iterator",
+                        ),
                     ),
                 includedPackages =
                     snapshotStringIterator(
-                        options.getIncludePackage()
-                            ?: error("libbox included-package iterator is missing"),
+                        requireLibboxValue(
+                            options.getIncludePackage(),
+                            "libbox included-package iterator",
+                        ),
                     ),
                 excludedPackages =
                     snapshotStringIterator(
-                        options.getExcludePackage()
-                            ?: error("libbox excluded-package iterator is missing"),
+                        requireLibboxValue(
+                            options.getExcludePackage(),
+                            "libbox excluded-package iterator",
+                        ),
                     ),
                 httpProxyEnabled = options.isHTTPProxyEnabled(),
                 httpProxyServer = options.getHTTPProxyServer(),
                 httpProxyServerPort = options.getHTTPProxyServerPort(),
                 httpProxyBypassDomains =
                     snapshotStringIterator(
-                        options.getHTTPProxyBypassDomain()
-                            ?: error("libbox HTTP proxy bypass iterator is missing"),
+                        requireLibboxValue(
+                            options.getHTTPProxyBypassDomain(),
+                            "libbox HTTP proxy bypass iterator",
+                        ),
                     ),
                 httpProxyMatchDomains =
                     snapshotStringIterator(
-                        options.getHTTPProxyMatchDomain()
-                            ?: error("libbox HTTP proxy match iterator is missing"),
+                        requireLibboxValue(
+                            options.getHTTPProxyMatchDomain(),
+                            "libbox HTTP proxy match iterator",
+                        ),
                     ),
                 mtu = options.getMTU(),
             )
     }
 }
+
+/** Converts a missing required libbox value into a descriptive failure. */
+private fun <T : Any> requireLibboxValue(value: T?, name: String): T =
+    value ?: error("$name is missing")
 
 /** Exhausts a libbox string iterator once and returns an independent snapshot. */
 internal fun snapshotStringIterator(iterator: StringIterator): List<String> =
