@@ -146,17 +146,15 @@ private fun <T : Any> requireLibboxValue(value: T?, name: String): T =
     value ?: error("$name is missing")
 
 /** Exhausts a libbox string iterator once and returns an independent snapshot. */
-internal fun snapshotStringIterator(iterator: StringIterator): List<String> =
-    buildList {
-        while (iterator.hasNext()) {
-            add(iterator.next())
-        }
+internal fun snapshotStringIterator(iterator: StringIterator): List<String> = buildList {
+    while (iterator.hasNext()) {
+        add(iterator.next())
     }
+}
 
 /** Exhausts a libbox route iterator once, retaining its canonical CIDR representation. */
-private fun snapshotRouteIterator(iterator: RoutePrefixIterator): List<String> =
-    buildList {
-        while (iterator.hasNext()) {
-            add(iterator.next().string())
-        }
+private fun snapshotRouteIterator(iterator: RoutePrefixIterator): List<String> = buildList {
+    while (iterator.hasNext()) {
+        add(iterator.next().string())
     }
+}
