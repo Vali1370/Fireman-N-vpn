@@ -4,9 +4,9 @@ import java.net.Inet6Address
 import java.net.InetAddress
 
 /**
- * Fail-closed capability and input checks that must pass before an Android VpnService.Builder
- * is mutated. This is deliberately not the TUN builder: it prevents unsupported policy from
- * being silently weakened while the platform adapter is still being implemented.
+ * Fail-closed capability and input checks that must pass before an Android VpnService.Builder is
+ * mutated. This is deliberately not the TUN builder: it prevents unsupported policy from being
+ * silently weakened while the platform adapter is still being implemented.
  */
 internal object AndroidTunOptionsPreflight {
     fun validate(options: TunOptionsSnapshot, sdkInt: Int) {
@@ -18,7 +18,9 @@ internal object AndroidTunOptionsPreflight {
 
         options.ipv4Addresses.forEach { requireCidr(it, ipv6 = false, "IPv4 TUN address") }
         options.ipv4RouteAddresses.forEach { requireCidr(it, ipv6 = false, "IPv4 route") }
-        options.ipv4RouteExclusions.forEach { requireCidr(it, ipv6 = false, "IPv4 route exclusion") }
+        options.ipv4RouteExclusions.forEach {
+            requireCidr(it, ipv6 = false, "IPv4 route exclusion")
+        }
         options.ipv4RouteRanges.forEach { requireCidr(it, ipv6 = false, "IPv4 route range") }
         options.ipv6Addresses.forEach { requireCidr(it, ipv6 = true, "IPv6 TUN address") }
         options.ipv6RouteAddresses.forEach { requireCidr(it, ipv6 = true, "IPv6 route") }
@@ -101,11 +103,13 @@ internal object AndroidTunOptionsPreflight {
     private fun requireCidr(value: String, ipv6: Boolean, label: String) {
         val parts = value.split('/')
         require(parts.size == 2) { "$label must be a CIDR value" }
-        val address = parseNumericAddress(parts[0])
-            ?: throw IllegalArgumentException("$label contains an invalid numeric IP address")
+        val address =
+            parseNumericAddress(parts[0])
+                ?: throw IllegalArgumentException("$label contains an invalid numeric IP address")
         require((address is Inet6Address) == ipv6) { "$label has the wrong IP address family" }
-        val prefix = parts[1].toIntOrNull()
-            ?: throw IllegalArgumentException("$label has an invalid prefix length")
+        val prefix =
+            parts[1].toIntOrNull()
+                ?: throw IllegalArgumentException("$label has an invalid prefix length")
         val maxPrefix = if (ipv6) 128 else 32
         require(prefix in 0..maxPrefix) { "$label prefix length is out of range" }
     }
@@ -133,9 +137,11 @@ internal object AndroidTunOptionsPreflight {
                         (octet.length > 1 && octet.startsWith('0')) ||
                         octet.toIntOrNull()?.let { it in 0..255 } != true
                 }
-        ) return null
+        )
+            return null
         return runCatching {
             InetAddress.getByAddress(octets.map { it.toInt().toByte() }.toByteArray())
-        }.getOrNull()
+        }
+            .getOrNull()
     }
 }
