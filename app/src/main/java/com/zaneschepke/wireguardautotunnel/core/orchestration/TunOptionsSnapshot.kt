@@ -41,90 +41,72 @@ internal data class TunOptionsSnapshot(
             TunOptionsSnapshot(
                 autoRoute = options.getAutoRoute(),
                 strictRoute = options.getStrictRoute(),
-                dnsMode =
-                    requireNotNull(options.getDNSMode()) {
-                        "libbox DNS mode is missing"
-                    }.getValue(),
+                dnsMode = (options.getDNSMode() ?: error("libbox DNS mode is missing")).getValue(),
                 dnsServers =
                     snapshotStringIterator(
-                        requireNotNull(options.getDNSServerAddress()) {
-                            "libbox DNS server iterator is missing"
-                        },
+                        options.getDNSServerAddress()
+                            ?: error("libbox DNS server iterator is missing"),
                     ),
                 ipv4Addresses =
                     snapshotRouteIterator(
-                        requireNotNull(options.getInet4Address()) {
-                            "libbox IPv4 address iterator is missing"
-                        },
+                        options.getInet4Address() ?: error("libbox IPv4 address iterator is missing"),
                     ),
                 ipv4RouteAddresses =
                     snapshotRouteIterator(
-                        requireNotNull(options.getInet4RouteAddress()) {
-                            "libbox IPv4 route iterator is missing"
-                        },
+                        options.getInet4RouteAddress()
+                            ?: error("libbox IPv4 route iterator is missing"),
                     ),
                 ipv4RouteExclusions =
                     snapshotRouteIterator(
-                        requireNotNull(options.getInet4RouteExcludeAddress()) {
-                            "libbox IPv4 route-exclusion iterator is missing"
-                        },
+                        options.getInet4RouteExcludeAddress()
+                            ?: error("libbox IPv4 route-exclusion iterator is missing"),
                     ),
                 ipv4RouteRanges =
                     snapshotRouteIterator(
-                        requireNotNull(options.getInet4RouteRange()) {
-                            "libbox IPv4 route-range iterator is missing"
-                        },
+                        options.getInet4RouteRange()
+                            ?: error("libbox IPv4 route-range iterator is missing"),
                     ),
                 ipv6Addresses =
                     snapshotRouteIterator(
-                        requireNotNull(options.getInet6Address()) {
-                            "libbox IPv6 address iterator is missing"
-                        },
+                        options.getInet6Address() ?: error("libbox IPv6 address iterator is missing"),
                     ),
                 ipv6RouteAddresses =
                     snapshotRouteIterator(
-                        requireNotNull(options.getInet6RouteAddress()) {
-                            "libbox IPv6 route iterator is missing"
-                        },
+                        options.getInet6RouteAddress()
+                            ?: error("libbox IPv6 route iterator is missing"),
                     ),
                 ipv6RouteExclusions =
                     snapshotRouteIterator(
-                        requireNotNull(options.getInet6RouteExcludeAddress()) {
-                            "libbox IPv6 route-exclusion iterator is missing"
-                        },
+                        options.getInet6RouteExcludeAddress()
+                            ?: error("libbox IPv6 route-exclusion iterator is missing"),
                     ),
                 ipv6RouteRanges =
                     snapshotRouteIterator(
-                        requireNotNull(options.getInet6RouteRange()) {
-                            "libbox IPv6 route-range iterator is missing"
-                        },
+                        options.getInet6RouteRange()
+                            ?: error("libbox IPv6 route-range iterator is missing"),
                     ),
                 includedPackages =
                     snapshotStringIterator(
-                        requireNotNull(options.getIncludePackage()) {
-                            "libbox included-package iterator is missing"
-                        },
+                        options.getIncludePackage()
+                            ?: error("libbox included-package iterator is missing"),
                     ),
                 excludedPackages =
                     snapshotStringIterator(
-                        requireNotNull(options.getExcludePackage()) {
-                            "libbox excluded-package iterator is missing"
-                        },
+                        options.getExcludePackage()
+                            ?: error("libbox excluded-package iterator is missing"),
                     ),
                 httpProxyEnabled = options.isHTTPProxyEnabled(),
                 httpProxyServer = options.getHTTPProxyServer(),
                 httpProxyServerPort = options.getHTTPProxyServerPort(),
                 httpProxyBypassDomains =
                     snapshotStringIterator(
-                        requireNotNull(options.getHTTPProxyBypassDomain()) {
-                            "libbox HTTP proxy bypass iterator is missing"
-                        },
+                        options.getHTTPProxyBypassDomain()
+                            ?: error("libbox HTTP proxy bypass iterator is missing"),
                     ),
                 httpProxyMatchDomains =
                     snapshotStringIterator(
-                        requireNotNull(options.getHTTPProxyMatchDomain()) {
-                            "libbox HTTP proxy match iterator is missing"
-                        },
+                        options.getHTTPProxyMatchDomain()
+                            ?: error("libbox HTTP proxy match iterator is missing"),
                     ),
                 mtu = options.getMTU(),
             )
