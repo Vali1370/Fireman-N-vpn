@@ -17,10 +17,20 @@ class AndroidTunOptionsPreflightTest {
     }
 
     @Test
-    fun rejectsRouteExclusionsOnAndroidBeforeApi33() {
+    fun rejectsLegacyRouteExclusionsWithoutPrecomputedRouteRangesBeforeApi33() {
         assertThrows(IllegalArgumentException::class.java) {
             AndroidTunOptionsPreflight.validate(
                 snapshot(ipv4RouteExclusions = listOf("192.0.2.0/24")),
+                sdkInt = 32,
+            )
+        }
+    }
+
+    @Test
+    fun rejectsExplicitRoutesWithoutLegacyRangesBeforeApi33() {
+        assertThrows(IllegalArgumentException::class.java) {
+            AndroidTunOptionsPreflight.validate(
+                snapshot(ipv4RouteAddresses = listOf("10.0.0.0/8")),
                 sdkInt = 32,
             )
         }
@@ -69,6 +79,7 @@ class AndroidTunOptionsPreflightTest {
         dnsMode: String = "disabled",
         dnsServers: List<String> = emptyList(),
         ipv4RouteExclusions: List<String> = emptyList(),
+        ipv4RouteAddresses: List<String> = emptyList(),
         includedPackages: List<String> = emptyList(),
         excludedPackages: List<String> = emptyList(),
         httpProxyEnabled: Boolean = false,
@@ -81,7 +92,7 @@ class AndroidTunOptionsPreflightTest {
         dnsMode = dnsMode,
         dnsServers = dnsServers,
         ipv4Addresses = listOf("10.0.0.1/32"),
-        ipv4RouteAddresses = emptyList(),
+        ipv4RouteAddresses = ipv4RouteAddresses,
         ipv4RouteExclusions = ipv4RouteExclusions,
         ipv4RouteRanges = emptyList(),
         ipv6Addresses = emptyList(),
