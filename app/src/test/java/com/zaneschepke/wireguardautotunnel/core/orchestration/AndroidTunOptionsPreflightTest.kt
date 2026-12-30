@@ -39,7 +39,10 @@ class AndroidTunOptionsPreflightTest {
     @Test
     fun acceptsLegacyRouteRangesOnAndroidBeforeApi33() {
         AndroidTunOptionsPreflight.validate(
-            snapshot(ipv4RouteRanges = listOf("10.0.0.0/8")),
+            snapshot(
+                ipv4RouteAddresses = listOf("10.0.0.0/8"),
+                ipv4RouteRanges = listOf("10.0.0.0/8"),
+            ),
             sdkInt = 32,
         )
     }
