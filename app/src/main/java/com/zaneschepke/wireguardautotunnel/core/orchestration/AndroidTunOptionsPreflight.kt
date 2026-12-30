@@ -11,7 +11,7 @@ import java.net.InetAddress
 internal object AndroidTunOptionsPreflight {
     fun validate(options: TunOptionsSnapshot, sdkInt: Int) {
         require(sdkInt >= 26) { "Android API level is below the app's supported minimum" }
-        require(options.mtu in 576..65535) { "TUN MTU is outside the supported range" }
+        require(options.mtu in 1..65535) { "TUN MTU is outside the supported range" }
         require(options.ipv4Addresses.isNotEmpty() || options.ipv6Addresses.isNotEmpty()) {
             "At least one IPv4 or IPv6 TUN address is required"
         }
@@ -55,9 +55,18 @@ internal object AndroidTunOptionsPreflight {
         }
 
         if (sdkInt < 33) {
-            require(options.ipv4RouteExclusions.isEmpty() && options.ipv6RouteExclusions.isEmpty()) {
-                "Android API levels below 33 cannot preserve the requested route exclusions"
-            }
+            requireLegacyRouteRanges(
+                options.ipv4RouteAddresses,
+                options.ipv4RouteExclusions,
+                options.ipv4RouteRanges,
+                "IPv4",
+            )
+            requireLegacyRouteRanges(
+                options.ipv6RouteAddresses,
+                options.ipv6RouteExclusions,
+                options.ipv6RouteRanges,
+                "IPv6",
+            )
         }
 
         if (options.strictRoute) {
@@ -72,6 +81,19 @@ internal object AndroidTunOptionsPreflight {
             require(options.httpProxyServerPort in 1..65535) { "HTTP proxy port is invalid" }
             require(options.httpProxyMatchDomains.isEmpty()) {
                 "HTTP proxy match-domain policy cannot be enforced by Android's system proxy"
+            }
+        }
+    }
+
+    private fun requireLegacyRouteRanges(
+        explicitRoutes: List<String>,
+        exclusions: List<String>,
+        legacyRanges: List<String>,
+        family: String,
+    ) {
+        if (explicitRoutes.isNotEmpty() || exclusions.isNotEmpty()) {
+            require(legacyRanges.isNotEmpty()) {
+                "$family route policy cannot be represented on Android below API 33 without libbox route ranges"
             }
         }
     }
