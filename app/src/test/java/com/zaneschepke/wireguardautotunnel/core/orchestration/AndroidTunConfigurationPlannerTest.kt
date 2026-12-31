@@ -5,7 +5,6 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class AndroidTunConfigurationPlannerTest {
-
     @Test
     fun preservesModernExplicitRoutesAndExclusionsAndUsesFamilyDefaultWhenNeeded() {
         val plan =
@@ -116,26 +115,27 @@ class AndroidTunConfigurationPlannerTest {
         httpProxyServer: String = "",
         httpProxyServerPort: Int = 0,
         httpProxyBypassDomains: List<String> = emptyList(),
-    ) = TunOptionsSnapshot(
-        autoRoute = autoRoute,
-        strictRoute = false,
-        dnsMode = dnsMode,
-        dnsServers = dnsServers,
-        ipv4Addresses = listOf("10.0.0.1/32"),
-        ipv4RouteAddresses = ipv4RouteAddresses,
-        ipv4RouteExclusions = ipv4RouteExclusions,
-        ipv4RouteRanges = ipv4RouteRanges,
-        ipv6Addresses = ipv6Addresses,
-        ipv6RouteAddresses = emptyList(),
-        ipv6RouteExclusions = emptyList(),
-        ipv6RouteRanges = emptyList(),
-        includedPackages = emptyList(),
-        excludedPackages = emptyList(),
-        httpProxyEnabled = httpProxyEnabled,
-        httpProxyServer = httpProxyServer,
-        httpProxyServerPort = httpProxyServerPort,
-        httpProxyBypassDomains = httpProxyBypassDomains,
-        httpProxyMatchDomains = emptyList(),
-        mtu = 1500,
-    )
+    ) =
+        TunOptionsSnapshot(
+            autoRoute = autoRoute,
+            strictRoute = false,
+            dnsMode = dnsMode,
+            dnsServers = dnsServers,
+            ipv4Addresses = listOf("10.0.0.1/32"),
+            ipv4RouteAddresses = ipv4RouteAddresses,
+            ipv4RouteExclusions = ipv4RouteExclusions,
+            ipv4RouteRanges = ipv4RouteRanges,
+            ipv6Addresses = ipv6Addresses,
+            ipv6RouteAddresses = emptyList(),
+            ipv6RouteExclusions = emptyList(),
+            ipv6RouteRanges = emptyList(),
+            includedPackages = emptyList(),
+            excludedPackages = emptyList(),
+            httpProxyEnabled = httpProxyEnabled,
+            httpProxyServer = httpProxyServer,
+            httpProxyServerPort = httpProxyServerPort,
+            httpProxyBypassDomains = httpProxyBypassDomains,
+            httpProxyMatchDomains = emptyList(),
+            mtu = 1500,
+        )
 }
