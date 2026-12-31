@@ -27,9 +27,7 @@ internal object AndroidTunInterfaceOpener {
 
         val descriptor =
             builder.establish()
-                ?: throw IllegalStateException(
-                    "Android refused to establish the Fireman VPN TUN interface",
-                )
+                ?: throw IllegalStateException("Android refused to establish the Fireman VPN TUN interface")
 
         return descriptor.toLease()
     }
