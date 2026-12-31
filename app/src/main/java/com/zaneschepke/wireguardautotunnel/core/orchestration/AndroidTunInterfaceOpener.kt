@@ -35,12 +35,16 @@ internal object AndroidTunInterfaceOpener {
             try {
                 fd
             } catch (failure: Exception) {
-                runCatching { close() }
-                    .exceptionOrNull()
-                    ?.let(failure::addSuppressed)
+                try {
+                    close()
+                } catch (closeFailure: Exception) {
+                    failure.addSuppressed(closeFailure)
+                }
                 throw failure
             }
 
-        return TunDescriptorLease(rawDescriptor) { close() }
+        return TunDescriptorLease(rawDescriptor) {
+            close()
+        }
     }
 }
