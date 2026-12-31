@@ -42,7 +42,23 @@ fi
 unzip -p "$aar_path" classes.jar > "$classes_jar"
 jar tf "$classes_jar" > "$classes_path"
 
-api_classes="$(grep -E '/(Libbox|PlatformInterface|CommandServer|SetupOptions|OverrideOptions|TunOptions|RoutePrefix|RoutePrefixIterator|StringIterator|StringBox)\.class$' "$classes_path" || true)"
+api_classes="$(grep -E '/(Libbox|PlatformInterface|CommandServer|CommandServerHandler|SetupOptions|OverrideOptions|TunOptions|RoutePrefix|RoutePrefixIterator|StringIterator|StringBox|BridgeOptions|BridgeSession|ConnectionOwner|InterfaceUpdateListener|NeighborUpdateListener|LocalDNSTransport|NetworkInterface|NetworkInterfaceIterator|Notification|PlatformUser|ShellSession|WIFIState)\.class
+if [[ -z "$api_classes" ]]; then
+    echo "Could not find expected libbox API classes in classes.jar" >&2
+    exit 1
+fi
+
+while IFS= read -r entry; do
+    class_name="${entry%.class}"
+    class_name="${class_name//\//.}"
+    echo
+    echo "===== $class_name (public API) ====="
+    javap -classpath "$classes_jar" -public "$class_name"
+done <<< "$api_classes"
+
+echo
+echo "Official libbox ${LIBBOX_VERSION} AAR checksum, four ABI entries, and core, platform-interface, and TUN API classes verified/inspected."
+ "$classes_path" || true)"
 if [[ -z "$api_classes" ]]; then
     echo "Could not find expected libbox API classes in classes.jar" >&2
     exit 1
