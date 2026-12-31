@@ -583,3 +583,14 @@ The following preparatory TUN work is now present on the draft multiprotocol bra
 CI workflow run [52941984615](https://github.com/Vali1370/Fireman-N-vpn/actions/runs/52941984615) completed successfully for formatting, the libbox artifact audit, action-lock checks, and unit tests.
 
 These changes are only the TUN-policy preparation and builder-application layer. They do **not** establish a VPN interface, retain or close a `ParcelFileDescriptor`, implement the complete libbox `PlatformInterface`, start the libbox command server/core, or provide an awaitable Android VPN service lifecycle. The manifest still has no Fireman-owned sing-box VPN service, and `ExternalVpnEngineController` remains bound to the no-op implementation. Sing-box connection controls must remain unavailable until those lifecycle and handoff gates are implemented and tested.
+
+## TUN descriptor ownership primitive — 2026-12-31
+
+Added `TunDescriptorLease` and focused JVM tests.
+
+- The lease exposes the integer descriptor only while it is open.
+- Closure is serialized and idempotent, including concurrent close calls.
+- A close failure is propagated and the lease remains closed; the enclosing `SerializedVpnEngineLifecycle` must therefore remain `FAILED` rather than treating the VPN slot as released.
+- The future Android service should wrap its service-owned `ParcelFileDescriptor` with this lease, pass the descriptor to libbox, and close it only after the core has stopped using it.
+
+The lease is a platform-independent ownership primitive, not a live Android TUN implementation. It is not yet wired to `VpnService`, `PlatformInterface.openTun`, libbox, or the production engine controller. Unit tests were added but have not yet been run by Gradle/CI.
