@@ -570,3 +570,16 @@ Before a service implementation can be considered safe, add tests that verify:
 ### Current gate
 
 The loader and its focused unit tests have been committed and read back from GitHub. No CI run has yet been returned for those commits. The service command boundary above is a design contract, not an implemented Android service. The manifest, NoOp Koin binding, and user-facing connect controls remain unchanged. Do not mark sing-box as connected or expose a functional connect action until the complete platform adapter, TUN mapping, awaited lifecycle, CI, merged-manifest and device checks pass.
+
+## Implementation progress — 2026-12-31
+
+The following preparatory TUN work is now present on the draft multiprotocol branch:
+
+- `TunOptionsSnapshot` reads the libbox TUN getters once and copies stateful iterators into immutable lists.
+- `AndroidTunOptionsPreflight` rejects unsupported or unsafe-to-represent policies before builder application, including unsupported strict-route behavior, invalid address families/prefixes, unsupported legacy route exclusions, conflicting app allow/deny lists, and Android HTTP-proxy limitations.
+- `AndroidTunConfigurationPlanner` converts the validated snapshot into an API-aware immutable plan. Android 13+ route exclusions remain explicit; older Android versions require libbox-provided legacy route ranges rather than silently dropping exclusions.
+- `AndroidTunConfigurationApplier` applies that plan to a supplied `VpnService.Builder`, including MTU, interface addresses, DNS, routes, supported exclusions, app filters, and optional system HTTP proxy.
+
+CI workflow run [52941984615](https://github.com/Vali1370/Fireman-N-vpn/actions/runs/52941984615) completed successfully for formatting, the libbox artifact audit, action-lock checks, and unit tests.
+
+These changes are only the TUN-policy preparation and builder-application layer. They do **not** establish a VPN interface, retain or close a `ParcelFileDescriptor`, implement the complete libbox `PlatformInterface`, start the libbox command server/core, or provide an awaitable Android VPN service lifecycle. The manifest still has no Fireman-owned sing-box VPN service, and `ExternalVpnEngineController` remains bound to the no-op implementation. Sing-box connection controls must remain unavailable until those lifecycle and handoff gates are implemented and tested.
