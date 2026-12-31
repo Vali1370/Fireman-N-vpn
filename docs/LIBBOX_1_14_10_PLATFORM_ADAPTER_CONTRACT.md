@@ -134,3 +134,18 @@ The preflight currently checks:
 Focused JVM tests were added for valid IPv4 options and the strict-route, legacy-route, mixed package-list, non-numeric DNS, and unsupported HTTP match-domain failure cases. These tests have been committed but are not yet confirmed by CI.
 
 This preflight is deliberately conservative. It does not yet apply VpnService.Builder settings, verify that package names exist on the device, prove that libbox's legacy route ranges encode every exclusion correctly, or establish a TUN descriptor. The next implementation slice must add an API-level-aware builder translator and tests before a dedicated VpnService is exposed.
+
+
+## Pull-request CI verification — 2027-01-01
+
+The expanded libbox artifact audit and the existing automated checks completed successfully for feature-branch commit `7fcdb42739a2ab3a030348e44f7fffe17368e9c9` (workflow run [52990747986](https://github.com/Vali1370/Fireman-N-vpn/actions/runs/52990747986)). The completed jobs were:
+
+- `format_check`: success.
+- `actions_lock`: success.
+- `libbox_artifact_audit`: success.
+- `unit_tests`: success.
+- `format_branch`: skipped (not a failure).
+
+The audit output includes generated API inspection for the expanded platform-related surface, including `WIFIState`, `StringBox`, `StringIterator`, `RoutePrefix`, `RoutePrefixIterator`, `TunOptions`, `SetupOptions`, and `ShellSession`. This is evidence that the checked-in audit script runs and that the selected artifact classes can be inspected; it is not evidence that a Fireman `PlatformInterface` implementation, Android VPN service, or live proxy connection exists.
+
+**Next implementation gate:** add the Fireman-owned adapter against the pinned AAR, starting with real socket protection and supported Android network discovery/monitor callbacks. Any callback whose semantics cannot be implemented truthfully must be exposed as unsupported according to the generated API contract. Keep the production controller bound to the no-op implementation until the dedicated service and both handoff directions are fully tested.
