@@ -45,9 +45,7 @@ class TunDescriptorLeaseTest {
                 closeResource = { closeCalls.incrementAndGet() },
             )
 
-        (1..32)
-            .map { async(Dispatchers.Default) { lease.close() } }
-            .awaitAll()
+        (1..32).map { async(Dispatchers.Default) { lease.close() } }.awaitAll()
 
         assertEquals(1, closeCalls.get())
         assertThrowsIllegalState { lease.fileDescriptor() }
