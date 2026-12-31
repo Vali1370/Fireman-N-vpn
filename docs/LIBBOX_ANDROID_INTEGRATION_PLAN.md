@@ -594,3 +594,16 @@ Added `TunDescriptorLease` and focused JVM tests.
 - The future Android service should wrap its service-owned `ParcelFileDescriptor` with this lease, pass the descriptor to libbox, and close it only after the core has stopped using it.
 
 The lease is a platform-independent ownership primitive, not a live Android TUN implementation. It is not yet wired to `VpnService`, `PlatformInterface.openTun`, libbox, or the production engine controller. Unit tests were added but have not yet been run by Gradle/CI.
+
+
+## Android TUN opener primitive — 2026-12-31
+
+Added `AndroidTunInterfaceOpener` as the first Android-facing TUN boundary:
+
+- It snapshots libbox `TunOptions` once, runs the existing fail-closed preflight/planner, applies the resulting plan to a fresh `VpnService.Builder`, and calls `establish()`.
+- A null result from Android is treated as a startup failure; no fake descriptor or successful-ready state is returned.
+- The resulting `ParcelFileDescriptor` is retained by `TunDescriptorLease`; the raw descriptor is handed to libbox while the PFD remains open.
+- If obtaining the raw descriptor fails after establishment, the PFD is closed and any close failure is attached as a suppressed exception.
+- The caller must retain the lease until libbox has fully stopped using the TUN. This opener does not create a service, start libbox, or prove that the VPN is running.
+
+The new file was read back from the feature branch at commit `c925d07b2601467ebb1e4d171caf6fe825b10fde`. CI for this commit has not yet been observed. Android instrumentation/device validation is still required, especially for VPN consent/revocation, builder policy, descriptor teardown, and failed startup. The production controller remains a no-op and the Draft PR remains unmerged.
