@@ -5,6 +5,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class AndroidTunConfigurationPlannerTest {
+
     @Test
     fun preservesModernExplicitRoutesAndExclusionsAndUsesFamilyDefaultWhenNeeded() {
         val plan =
