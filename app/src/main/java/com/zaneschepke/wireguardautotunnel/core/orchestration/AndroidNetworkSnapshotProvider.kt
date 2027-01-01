@@ -39,8 +39,7 @@ internal data class AndroidNetworkSnapshot(
  */
 internal class AndroidNetworkSnapshotProvider(context: Context) {
     private val connectivityManager =
-        context.applicationContext
-            .getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
 
     fun snapshot(): List<AndroidNetworkSnapshot> {
         val defaultNetwork = connectivityManager.activeNetwork
@@ -86,8 +85,10 @@ internal class AndroidNetworkSnapshotProvider(context: Context) {
 
     private fun NetworkCapabilities.toTransport(): AndroidNetworkSnapshot.Transport =
         when {
-            hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> AndroidNetworkSnapshot.Transport.VPN
-            hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> AndroidNetworkSnapshot.Transport.WIFI
+            hasTransport(NetworkCapabilities.TRANSPORT_VPN) ->
+                AndroidNetworkSnapshot.Transport.VPN
+            hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ->
+                AndroidNetworkSnapshot.Transport.WIFI
             hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ->
                 AndroidNetworkSnapshot.Transport.CELLULAR
             hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ->
