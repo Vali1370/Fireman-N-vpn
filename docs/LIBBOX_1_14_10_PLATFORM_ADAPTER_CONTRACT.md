@@ -213,3 +213,11 @@ Added `AndroidLibboxDefaultInterfaceMonitor` as a listener adapter over the Andr
 
 This bridge is still not registered by a production `PlatformInterface`, because no dedicated sing-box VPN service exists yet. The future service must own one monitor instance per libbox listener registration, replace/close old registrations safely, and close every registration during serialized teardown.
 
+### Point-in-time interface inventory provider
+
+Added `AndroidLibboxNetworkInterfaceProvider.getInterfaces()` as the concrete read-only inventory entry point for the future `PlatformInterface.getInterfaces()` delegation. Every call obtains a fresh Android snapshot and returns a single-pass libbox iterator backed by immutable mapped values.
+
+The interface `IFF_UP` flag now comes from `java.net.NetworkInterface.isUp`; Internet capability is not used as a proxy for interface state, and `IFF_RUNNING` is not asserted without an observed source. Loopback, point-to-point, and multicast flags are populated only from the corresponding OS interface properties. If the OS cannot resolve an interface index or flags, that network is omitted rather than represented with guessed values.
+
+This remains an adapter primitive, not a production `PlatformInterface`: no libbox command server or dedicated `VpnService` currently owns it.
+
