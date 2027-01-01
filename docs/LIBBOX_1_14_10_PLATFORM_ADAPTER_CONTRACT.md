@@ -171,3 +171,10 @@ This is deliberately only a read-only inventory primitive:
 - It is not yet wired to the libbox `PlatformInterface`, and has not yet been compile- or device-validated.
 
 Next acceptance work is to add lifecycle-owned `ConnectivityManager.NetworkCallback` registration with symmetric, awaitable unregistration, then map these snapshots to the exact generated libbox `NetworkInterface` model after rechecking the pinned 1.14.10 AAR constructors and getters. Connection-owner lookup must remain explicitly unsupported until a real Android implementation is verified.
+
+
+## Default-network change monitor
+
+`AndroidNetworkChangeMonitor.kt` registers a `ConnectivityManager.NetworkCallback` for the Android default network. Availability, loss, capability, and link-property events trigger a fresh inventory read through `AndroidNetworkSnapshotProvider`. The returned `Closeable` unregisters the exact callback once; callbacks queued after closure are ignored. Snapshot exceptions are reported through the supplied failure callback rather than converted into an empty or fabricated inventory.
+
+The app manifest now explicitly requests `ACCESS_NETWORK_STATE`, required for network inventory and callback registration. This monitor is a primitive only: no service currently owns it, it is not connected to libbox's `startDefaultInterfaceMonitor` / `closeDefaultInterfaceMonitor` callbacks, and it has not been built or tested on-device. The eventual VPN service must retain the registration and close it as part of its serialized shutdown before reporting terminal state.
