@@ -11,11 +11,10 @@ class AndroidVpnSocketProtectorTest {
     @Test
     fun forwardsValidDescriptorToPlatformProtector() {
         var receivedDescriptor = -1
-        val protector =
-            AndroidVpnSocketProtector { descriptor ->
-                receivedDescriptor = descriptor
-                true
-            }
+        val protector = AndroidVpnSocketProtector { descriptor ->
+            receivedDescriptor = descriptor
+            true
+        }
 
         protector.protect(42)
 
@@ -25,11 +24,10 @@ class AndroidVpnSocketProtectorTest {
     @Test
     fun rejectsNegativeDescriptorWithoutCallingPlatform() {
         var called = false
-        val protector =
-            AndroidVpnSocketProtector {
-                called = true
-                true
-            }
+        val protector = AndroidVpnSocketProtector {
+            called = true
+            true
+        }
 
         assertThrows(IOException::class.java) { protector.protect(-1) }
 
