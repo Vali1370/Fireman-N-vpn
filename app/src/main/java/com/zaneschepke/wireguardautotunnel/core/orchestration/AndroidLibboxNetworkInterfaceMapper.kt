@@ -8,9 +8,9 @@ import io.nekohasekai.libbox.StringIterator
 /**
  * Converts observed Android network snapshots into the generated libbox 1.14.10 model.
  *
- * A snapshot without an OS interface index or flags is omitted instead of filling required
- * libbox fields with fabricated values. VPN transport has no dedicated libbox interface type
- * in 1.14.10 and is represented as InterfaceTypeOther.
+ * A snapshot without an OS interface index or flags is omitted instead of filling required libbox
+ * fields with fabricated values. VPN transport has no dedicated libbox interface type in 1.14.10
+ * and is represented as InterfaceTypeOther.
  */
 internal object AndroidLibboxNetworkInterfaceMapper {
     fun map(snapshots: List<AndroidNetworkSnapshot>): NetworkInterfaceIterator {
