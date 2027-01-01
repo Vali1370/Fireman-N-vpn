@@ -35,8 +35,7 @@ internal object AndroidLibboxNetworkInterfaceMapper {
                 AndroidNetworkSnapshot.Transport.CELLULAR -> Libbox.InterfaceTypeCellular
                 AndroidNetworkSnapshot.Transport.ETHERNET -> Libbox.InterfaceTypeEthernet
                 AndroidNetworkSnapshot.Transport.VPN,
-                AndroidNetworkSnapshot.Transport.OTHER,
-                -> Libbox.InterfaceTypeOther
+                AndroidNetworkSnapshot.Transport.OTHER -> Libbox.InterfaceTypeOther
             }
         result.dnsServer = stringIterator(snapshot.dnsServers)
         result.gateway = stringIterator(snapshot.gateways)
