@@ -440,3 +440,24 @@ The adapter must implement every abstract method. Optional shell, bridge, SFTP, 
 7. Run merged-manifest review, all flavor/ABI build checks, and device tests for connect, disconnect, revoke, process death, failed startup, and both engine handoff directions.
 
 No production Android service, platform adapter, manifest entry, or Koin replacement is introduced by this preflight. The latest PR run 52166184804 passed `unit_tests`, `format_check`, and `actions_lock`; manual-only AAR audit remains separately confirmed by run 52105504872. The PR remains Draft and unmerged.
+
+## Generated default-network and interface model signatures — AAR audit 2027-01-01
+
+The PR workflow's successful official AAR audit downloaded the pinned 1.14.10 artifact, verified its release SHA-256 and all four native ABI entries, then ran `javap -public` on the generated network classes. The exact Java contracts are:
+
+- `InterfaceUpdateListener.updateDefaultInterface(String interfaceName, int interfaceIndex, boolean isExpensive, boolean isConstrained)`.
+- `InterfaceUpdateListener.updateNetworkPath(String networkPath)`.
+- `NetworkInterface()` has a public no-argument constructor. Its mutable fields are exposed through getters/setters for `index`, `MTU`, `name`, `addresses`, `flags`, `type`, `DNSServer`, `gateway`, and `metered`.
+- `NetworkInterfaceIterator` exposes only `hasNext()` and `next()`; there is no reset/rewind method.
+- `Libbox` publishes interface-type constants for cellular, Ethernet, other, and Wi-Fi.
+
+This closes the generated-signature discovery gap for the default-network listener and interface model. It does **not** by itself define Android-to-libbox semantic mapping. In particular:
+
+1. Do not invent an interface index when `NetworkInterface.getByName` cannot resolve the OS interface; omit that entry or report a mapping failure.
+2. Keep VPN transport distinguishable from physical uplinks. Do not select a VPN interface as the physical default merely because it appears in `ConnectivityManager.allNetworks`.
+3. Map addresses, DNS servers, default gateways, metered state, interface flags, and interface type only from observed Android values. Preserve the libbox model's required index and avoid fabricated defaults.
+4. `isExpensive` and `isConstrained` are separate listener arguments. Android's metered capability alone does not establish both semantics. The adapter must use a documented mapping supported by the pinned Android client behavior or leave the callback integration unconnected until the semantics are verified.
+5. The meaning and lifecycle of `updateNetworkPath` must be confirmed from the pinned 1.14.10 Android implementation before emitting values.
+
+The existing Fireman snapshot provider currently captures interface identity, optional index, transport, metered state, MTU, addresses, DNS servers, and routes. It does not yet capture all libbox interface fields (notably DNS search domains, gateways, and OS flags), and is not yet a `getInterfaces()` implementation. The default-network monitor remains an independently owned primitive; it is not connected to libbox callbacks. Do not claim either PlatformInterface method is implemented until the mapping and listener lifecycle are covered by tests and owned by the eventual VPN service.
+
