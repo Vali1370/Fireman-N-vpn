@@ -39,7 +39,8 @@ internal data class AndroidNetworkSnapshot(
  */
 internal class AndroidNetworkSnapshotProvider(context: Context) {
     private val connectivityManager =
-        context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        context.applicationContext
+            .getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
 
     fun snapshot(): List<AndroidNetworkSnapshot> {
         val defaultNetwork = connectivityManager.activeNetwork
@@ -71,10 +72,14 @@ internal class AndroidNetworkSnapshotProvider(context: Context) {
             interfaceIndex = interfaceIndex,
             isDefault = network == defaultNetwork,
             transport = capabilities.toTransport(),
-            isMetered = !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),
+            isMetered =
+                !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),
             mtu = linkProperties.mtu,
             addresses = linkProperties.linkAddresses.map { it.toString() },
-            dnsServers = linkProperties.dnsServers.map { it.hostAddress.orEmpty() }.filter(String::isNotBlank),
+            dnsServers =
+                linkProperties.dnsServers
+                    .map { it.hostAddress.orEmpty() }
+                    .filter(String::isNotBlank),
             routes = linkProperties.routes.map { it.destination.toString() },
         )
     }
@@ -83,8 +88,10 @@ internal class AndroidNetworkSnapshotProvider(context: Context) {
         when {
             hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> AndroidNetworkSnapshot.Transport.VPN
             hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> AndroidNetworkSnapshot.Transport.WIFI
-            hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> AndroidNetworkSnapshot.Transport.CELLULAR
-            hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> AndroidNetworkSnapshot.Transport.ETHERNET
+            hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ->
+                AndroidNetworkSnapshot.Transport.CELLULAR
+            hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ->
+                AndroidNetworkSnapshot.Transport.ETHERNET
             else -> AndroidNetworkSnapshot.Transport.OTHER
         }
 }
