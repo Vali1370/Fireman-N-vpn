@@ -44,6 +44,8 @@ internal class AndroidNetworkSnapshotProvider(context: Context) {
     private val connectivityManager =
         context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
 
+    fun hasDefaultNetwork(): Boolean = connectivityManager.activeNetwork != null
+
     fun snapshot(): List<AndroidNetworkSnapshot> {
         val defaultNetwork = connectivityManager.activeNetwork
         return connectivityManager.allNetworks.mapNotNull { network ->
