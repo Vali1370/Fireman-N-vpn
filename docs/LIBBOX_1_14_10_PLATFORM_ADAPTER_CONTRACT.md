@@ -199,3 +199,17 @@ Mapping rules follow the pinned Android reference implementation at commit `dccb
 
 The pinned generated model exposes DNS servers and gateways but no DNS-search-domain setter, so search domains are not fabricated or placed in an unrelated field. This mapper is a reusable conversion primitive; it is **not yet wired into a concrete `PlatformInterface.getInterfaces()` implementation**, and it does not establish a VPN service or connect the default-network listener. Focused JVM tests cover the string iterator's length and single-pass behavior. The full CI result and compilation check remain the acceptance gate.
 
+## Default-interface listener bridge — 2027-01-01
+
+Added `AndroidLibboxDefaultInterfaceMonitor` as a listener adapter over the Android default-network callback primitive.
+
+- On a default-network observation with a known OS interface index, it calls the pinned libbox listener method `updateDefaultInterface(name, index, false, false)`.
+- The two optional cost/constrained flags are kept false to match the pinned Android reference client at commit `dccb1e2af2421180e27ed0b2762055137e24314a`; Android metered state is not incorrectly reused as both flags.
+- If Android reports no active default network, it sends the reference-compatible empty name and index `-1`.
+- If a default network exists but its interface details/index cannot be observed, it reports a failure rather than fabricating a name or index.
+- The returned `Closeable` owns the exact Android callback registration and must be retained and closed by the future VPN service.
+- Listener notifications currently run on Android's connectivity callback thread. The service adapter must keep listener work non-blocking or dispatch it to its own serialized executor.
+- The pinned reference implementation does not emit `updateNetworkPath`; this adapter deliberately does not invent a network-path string.
+
+This bridge is still not registered by a production `PlatformInterface`, because no dedicated sing-box VPN service exists yet. The future service must own one monitor instance per libbox listener registration, replace/close old registrations safely, and close every registration during serialized teardown.
+
