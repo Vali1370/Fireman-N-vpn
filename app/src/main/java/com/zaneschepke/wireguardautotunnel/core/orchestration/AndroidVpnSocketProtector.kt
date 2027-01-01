@@ -15,14 +15,14 @@ internal class AndroidVpnSocketProtector(private val protectDescriptor: (Int) ->
             throw IOException("Cannot protect an invalid socket descriptor")
         }
 
-        val protected =
+        val isProtected =
             try {
                 protectDescriptor(fd)
             } catch (failure: SecurityException) {
                 throw IOException("Android denied VPN socket protection", failure)
             }
 
-        if (!protected) {
+        if (!isProtected) {
             throw IOException("Android failed to protect the VPN control socket")
         }
     }
