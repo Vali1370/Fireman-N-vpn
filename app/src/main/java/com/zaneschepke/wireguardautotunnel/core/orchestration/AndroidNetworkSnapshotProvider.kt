@@ -42,7 +42,8 @@ internal data class AndroidNetworkSnapshot(
  */
 internal class AndroidNetworkSnapshotProvider(context: Context) {
     private val connectivityManager =
-        context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        context.applicationContext
+            .getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
 
     fun hasDefaultNetwork(): Boolean = connectivityManager.activeNetwork != null
 
@@ -59,7 +60,8 @@ internal class AndroidNetworkSnapshotProvider(context: Context) {
     ): AndroidNetworkSnapshot? {
         val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return null
         val linkProperties = connectivityManager.getLinkProperties(network) ?: return null
-        val interfaceName = linkProperties.interfaceName?.takeIf(String::isNotBlank) ?: return null
+        val interfaceName =
+            linkProperties.interfaceName?.takeIf(String::isNotBlank) ?: return null
 
         // A VPN interface is deliberately visible in the snapshot but is explicitly identified.
         // The adapter must apply the routing policy and must not mistake it for a physical uplink.
