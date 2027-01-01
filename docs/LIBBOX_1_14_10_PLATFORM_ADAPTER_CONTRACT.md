@@ -149,3 +149,10 @@ The expanded libbox artifact audit and the existing automated checks completed s
 The audit output includes generated API inspection for the expanded platform-related surface, including `WIFIState`, `StringBox`, `StringIterator`, `RoutePrefix`, `RoutePrefixIterator`, `TunOptions`, `SetupOptions`, and `ShellSession`. This is evidence that the checked-in audit script runs and that the selected artifact classes can be inspected; it is not evidence that a Fireman `PlatformInterface` implementation, Android VPN service, or live proxy connection exists.
 
 **Next implementation gate:** add the Fireman-owned adapter against the pinned AAR, starting with real socket protection and supported Android network discovery/monitor callbacks. Any callback whose semantics cannot be implemented truthfully must be exposed as unsupported according to the generated API contract. Keep the production controller bound to the no-op implementation until the dedicated service and both handoff directions are fully tested.
+
+
+## Fail-closed Android VPN socket-protection primitive
+
+Added `AndroidVpnSocketProtector`, a small Android orchestration boundary intended to be supplied with the active `VpnService.protect(fd)` function by the future dedicated sing-box service. It rejects negative descriptors, converts Android security denial into an `IOException`, and treats a `false` result as a hard failure. The caller must not continue core startup after a protection failure because an unprotected control socket can be routed back into the VPN and create a connectivity loop.
+
+Four JVM tests cover descriptor forwarding, invalid-descriptor rejection without invoking the platform, a false platform result, and security-exception propagation. This primitive is not yet wired to `PlatformInterface.autoDetectInterfaceControl`; no service or socket-protection capability is advertised until that integration exists. The production external-engine controller remains no-op.
