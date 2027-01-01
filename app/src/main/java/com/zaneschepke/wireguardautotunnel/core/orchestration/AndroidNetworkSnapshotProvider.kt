@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.system.OsConstants
 import java.net.NetworkInterface
 
 /**
@@ -16,12 +17,14 @@ internal data class AndroidNetworkSnapshot(
     val network: Network,
     val interfaceName: String,
     val interfaceIndex: Int?,
+    val interfaceFlags: Int?,
     val isDefault: Boolean,
     val transport: Transport,
     val isMetered: Boolean,
     val mtu: Int,
     val addresses: List<String>,
     val dnsServers: List<String>,
+    val gateways: List<String>,
     val routes: List<String>,
 ) {
     internal enum class Transport {
@@ -58,17 +61,40 @@ internal class AndroidNetworkSnapshotProvider(context: Context) {
 
         // A VPN interface is deliberately visible in the snapshot but is explicitly identified.
         // The adapter must apply the routing policy and must not mistake it for a physical uplink.
-        val interfaceIndex =
+        val osInterface =
             try {
-                NetworkInterface.getByName(interfaceName)?.index
+                NetworkInterface.getByName(interfaceName)
             } catch (_: Exception) {
                 null
+            }
+        val interfaceIndex = osInterface?.index
+        val interfaceFlags =
+            osInterface?.let { networkInterface ->
+                try {
+                    var flags = 0
+                    if (capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+                        flags = flags or OsConstants.IFF_UP or OsConstants.IFF_RUNNING
+                    }
+                    if (networkInterface.isLoopback) {
+                        flags = flags or OsConstants.IFF_LOOPBACK
+                    }
+                    if (networkInterface.isPointToPoint) {
+                        flags = flags or OsConstants.IFF_POINTOPOINT
+                    }
+                    if (networkInterface.supportsMulticast()) {
+                        flags = flags or OsConstants.IFF_MULTICAST
+                    }
+                    flags
+                } catch (_: Exception) {
+                    null
+                }
             }
 
         return AndroidNetworkSnapshot(
             network = network,
             interfaceName = interfaceName,
             interfaceIndex = interfaceIndex,
+            interfaceFlags = interfaceFlags,
             isDefault = network == defaultNetwork,
             transport = capabilities.toTransport(),
             isMetered =
@@ -79,6 +105,12 @@ internal class AndroidNetworkSnapshotProvider(context: Context) {
                 linkProperties.dnsServers
                     .map { it.hostAddress.orEmpty() }
                     .filter(String::isNotBlank),
+            gateways =
+                linkProperties.routes
+                    .filter { it.destination.prefixLength == 0 }
+                    .mapNotNull { it.gateway }
+                    .filterNot { it.isAnyLocalAddress }
+                    .mapNotNull { it.hostAddress },
             routes = linkProperties.routes.map { it.destination.toString() },
         )
     }
