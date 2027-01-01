@@ -178,3 +178,24 @@ Next acceptance work is to add lifecycle-owned `ConnectivityManager.NetworkCallb
 `AndroidNetworkChangeMonitor.kt` registers a `ConnectivityManager.NetworkCallback` for the Android default network. Availability, loss, capability, and link-property events trigger a fresh inventory read through `AndroidNetworkSnapshotProvider`. The returned `Closeable` unregisters the exact callback once; callbacks queued after closure are ignored. Snapshot exceptions are reported through the supplied failure callback rather than converted into an empty or fabricated inventory.
 
 The app manifest now explicitly requests `ACCESS_NETWORK_STATE`, required for network inventory and callback registration. This monitor is a primitive only: no service currently owns it, it is not connected to libbox's `startDefaultInterfaceMonitor` / `closeDefaultInterfaceMonitor` callbacks, and it has not been built or tested on-device. The eventual VPN service must retain the registration and close it as part of its serialized shutdown before reporting terminal state.
+
+## Android network inventory mapping slice — 2027-01-01
+
+The Android snapshot now captures the additional fields required by the pinned libbox 1.14.10 `NetworkInterface` model:
+
+- interface index and observed OS interface flags (nullable when Android cannot provide them);
+- interface MTU, interface addresses, transport type, and metered state;
+- DNS servers and default-route gateways;
+- the full route-destination list retained separately for future policy decisions.
+
+`AndroidLibboxNetworkInterfaceMapper` converts those snapshots into the generated libbox `NetworkInterface` objects and a single-pass `NetworkInterfaceIterator`. It omits a snapshot when the OS interface index or flags are unavailable rather than fabricating required model fields. The string iterator reports its actual list length and does not support rewinding.
+
+Mapping rules follow the pinned Android reference implementation at commit `dccb1e2af2421180e27ed0b2762055137e24314a` where the 1.14.10 model permits it:
+
+- Wi-Fi, cellular, and Ethernet map to their corresponding libbox constants.
+- VPN and unclassified transports map to `InterfaceTypeOther`; libbox 1.14.10 exposes no dedicated VPN interface type.
+- Interface flags are derived from observed Android `NetworkInterface` properties and the network's Internet capability.
+- Gateways include only non-any-local gateways on default routes.
+
+The pinned generated model exposes DNS servers and gateways but no DNS-search-domain setter, so search domains are not fabricated or placed in an unrelated field. This mapper is a reusable conversion primitive; it is **not yet wired into a concrete `PlatformInterface.getInterfaces()` implementation**, and it does not establish a VPN service or connect the default-network listener. Focused JVM tests cover the string iterator's length and single-pass behavior. The full CI result and compilation check remain the acceptance gate.
+
