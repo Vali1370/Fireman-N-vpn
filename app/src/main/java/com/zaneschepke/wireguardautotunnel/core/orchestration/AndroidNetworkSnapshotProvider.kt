@@ -4,8 +4,6 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
-import android.net.LinkProperties
-import android.os.Build
 import java.net.NetworkInterface
 
 /**
