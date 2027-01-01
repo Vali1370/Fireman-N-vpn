@@ -24,47 +24,59 @@ internal class AndroidLibboxNetworkMonitorRegistry(
     private val registrations = IdentityHashMap<InterfaceUpdateListener, Closeable>()
     private var closed = false
 
-    fun getInterfaces(): NetworkInterfaceIterator = synchronized(lock) {
-        check(!closed) { "The libbox network adapter is closed" }
-        interfaceProvider.getInterfaces()
-    }
+    fun getInterfaces(): NetworkInterfaceIterator =
+        synchronized(lock) {
+            check(!closed) { "The libbox network adapter is closed" }
+            interfaceProvider.getInterfaces()
+        }
 
     fun startDefaultInterfaceMonitor(listener: InterfaceUpdateListener) {
         synchronized(lock) {
             check(!closed) { "The libbox network adapter is closed" }
 
-            // A listener has at most one live Android callback registration.
-            registrations.remove(listener)?.close()
+            // Do not discard the old registration unless it was successfully closed.
+            registrations[listener]?.let { previous ->
+                previous.close()
+                if (registrations[listener] === previous) {
+                    registrations.remove(listener)
+                }
+            }
             registrations[listener] = defaultInterfaceMonitor.start(listener)
         }
     }
 
     fun closeDefaultInterfaceMonitor(listener: InterfaceUpdateListener) {
-        val registration =
-            synchronized(lock) {
+        val registration = synchronized(lock) { registrations[listener] } ?: return
+        registration.close()
+        synchronized(lock) {
+            if (registrations[listener] === registration) {
                 registrations.remove(listener)
             }
-        registration?.close()
+        }
     }
 
     /**
      * Closes every outstanding callback even if one unregister operation fails.
-     * Failures are aggregated so service teardown can fail closed without leaking later callbacks.
+     * Failed registrations remain retained so a later closeAll() can retry cleanup.
      */
     override fun close() = closeAll()
 
     fun closeAll() {
         val pending =
             synchronized(lock) {
-                if (closed) return
                 closed = true
-                registrations.values.toList().also { registrations.clear() }
+                registrations.entries.map { it.key to it.value }
             }
 
         var failure: Exception? = null
-        pending.forEach { registration ->
+        pending.forEach { (listener, registration) ->
             try {
                 registration.close()
+                synchronized(lock) {
+                    if (registrations[listener] === registration) {
+                        registrations.remove(listener)
+                    }
+                }
             } catch (closeFailure: Exception) {
                 if (failure == null) {
                     failure = closeFailure
