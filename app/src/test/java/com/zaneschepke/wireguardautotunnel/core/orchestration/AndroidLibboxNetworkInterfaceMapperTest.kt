@@ -8,7 +8,10 @@ import org.junit.Test
 class AndroidLibboxNetworkInterfaceMapperTest {
     @Test
     fun stringIteratorReportsLengthAndPreservesValues() {
-        val iterator = AndroidLibboxNetworkInterfaceMapper.stringIterator(listOf("10.0.0.1/24", "fd00::1/64"))
+        val iterator =
+            AndroidLibboxNetworkInterfaceMapper.stringIterator(
+                listOf("10.0.0.1/24", "fd00::1/64"),
+            )
 
         assertEquals(2, iterator.len())
         assertTrue(iterator.hasNext())
