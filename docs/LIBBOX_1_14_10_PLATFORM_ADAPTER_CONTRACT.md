@@ -234,3 +234,15 @@ Added `AndroidLibboxNetworkMonitorRegistry` as the ownership boundary for the tw
 - The class implements `Closeable` so the eventual VPN service can own it as a resource in its serialized teardown sequence.
 
 This registry is deliberately a delegation component, not a concrete implementation of the generated `PlatformInterface`. The service must still implement all remaining abstract callbacks, construct the registry with the Android context-bound providers, and invoke `closeAll()` as part of awaited teardown. It does not create a VPN service, start libbox, or enable a production connect action. Compilation and CI validation of this new class are pending.
+
+
+### Retryable callback cleanup hardening — 2027-01-01
+
+The registry cleanup contract was tightened after reviewing failure recovery:
+
+- A listener registration is retained until its `Closeable.close()` returns successfully. A failed unregister is not silently forgotten.
+- Re-registering an existing listener first closes the old registration; if that close fails, the new registration is not installed and the old one remains available for retry.
+- `closeAll()` prevents new registrations immediately, attempts every outstanding close, removes only successful registrations, and aggregates failures.
+- A later `closeAll()` call retries registrations whose previous close failed. This is required for the outer serialized lifecycle's non-cancellable cleanup retry to have a real resource to retry.
+
+This is still a service-owned callback registry, not a complete `PlatformInterface` or VPN service. The Android network monitor's returned closeables are idempotent via their active-state guard; the eventual service must still await registry cleanup and propagate any remaining failure.
