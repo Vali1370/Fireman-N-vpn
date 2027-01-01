@@ -8,9 +8,7 @@ import java.io.IOException
  * The production owner must supply [VpnService.protect] from the active sing-box VpnService.
  * This primitive deliberately does not retain descriptors or decide when sockets are created.
  */
-internal class AndroidVpnSocketProtector(
-    private val protectDescriptor: (Int) -> Boolean,
-) {
+internal class AndroidVpnSocketProtector(private val protectDescriptor: (Int) -> Boolean) {
     @Throws(IOException::class)
     fun protect(fd: Int) {
         if (fd < 0) {
