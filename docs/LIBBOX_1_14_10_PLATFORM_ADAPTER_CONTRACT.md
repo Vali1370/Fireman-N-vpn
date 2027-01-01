@@ -221,3 +221,16 @@ The interface `IFF_UP` flag now comes from `java.net.NetworkInterface.isUp`; Int
 
 This remains an adapter primitive, not a production `PlatformInterface`: no libbox command server or dedicated `VpnService` currently owns it.
 
+
+
+## Service-owned network monitor registry — 2027-01-01
+
+Added `AndroidLibboxNetworkMonitorRegistry` as the ownership boundary for the two network callbacks already prepared for the future platform adapter:
+
+- `getInterfaces()` delegates to the point-in-time Android-to-libbox inventory provider and refuses new calls after registry shutdown.
+- `startDefaultInterfaceMonitor(listener)` retains one Android callback registration per listener identity. Re-registering the same listener first closes its previous registration.
+- `closeDefaultInterfaceMonitor(listener)` removes and closes only that listener's exact registration.
+- `closeAll()` atomically prevents further registrations, detaches all outstanding registrations, attempts to close every one, and aggregates cleanup failures rather than abandoning later callbacks after the first failure.
+- The class implements `Closeable` so the eventual VPN service can own it as a resource in its serialized teardown sequence.
+
+This registry is deliberately a delegation component, not a concrete implementation of the generated `PlatformInterface`. The service must still implement all remaining abstract callbacks, construct the registry with the Android context-bound providers, and invoke `closeAll()` as part of awaited teardown. It does not create a VPN service, start libbox, or enable a production connect action. Compilation and CI validation of this new class are pending.
