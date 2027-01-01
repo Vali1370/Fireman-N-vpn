@@ -156,3 +156,18 @@ The audit output includes generated API inspection for the expanded platform-rel
 Added `AndroidVpnSocketProtector`, a small Android orchestration boundary intended to be supplied with the active `VpnService.protect(fd)` function by the future dedicated sing-box service. It rejects negative descriptors, converts Android security denial into an `IOException`, and treats a `false` result as a hard failure. The caller must not continue core startup after a protection failure because an unprotected control socket can be routed back into the VPN and create a connectivity loop.
 
 Four JVM tests cover descriptor forwarding, invalid-descriptor rejection without invoking the platform, a false platform result, and security-exception propagation. This primitive is not yet wired to `PlatformInterface.autoDetectInterfaceControl`; no service or socket-protection capability is advertised until that integration exists. The production external-engine controller remains no-op.
+
+
+## Initial Android network inventory primitive
+
+`AndroidNetworkSnapshotProvider.kt` now reads Android's current `ConnectivityManager.allNetworks` inventory into immutable snapshots. Each snapshot records the real interface name, nullable OS interface index, default-network identity, observed transport, metered state, MTU, link addresses, DNS servers, and routes from `LinkProperties`.
+
+This is deliberately only a read-only inventory primitive:
+
+- It does not fabricate an interface when Android omits `LinkProperties` or an interface name.
+- It keeps VPN transport explicitly distinguishable from Wi-Fi, cellular, and Ethernet; a future adapter must not treat a VPN interface as a physical upstream.
+- A missing OS interface index remains null; it is not replaced with an invented value.
+- It does not claim to implement `getInterfaces()`, connection-owner lookup, DNS transport, or network-change monitoring.
+- It is not yet wired to the libbox `PlatformInterface`, and has not yet been compile- or device-validated.
+
+Next acceptance work is to add lifecycle-owned `ConnectivityManager.NetworkCallback` registration with symmetric, awaitable unregistration, then map these snapshots to the exact generated libbox `NetworkInterface` model after rechecking the pinned 1.14.10 AAR constructors and getters. Connection-owner lookup must remain explicitly unsupported until a real Android implementation is verified.
