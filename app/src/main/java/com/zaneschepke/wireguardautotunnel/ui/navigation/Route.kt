@@ -134,6 +134,13 @@ sealed class Route : NavKey {
 
     @Keep
     @Serializable
+    data object ProxyProfiles : Route(), SecureRoute {
+        override val requiresProtection: Boolean
+            get() = true
+    }
+
+    @Keep
+    @Serializable
     data object ProxySettings : Route(), SecureRoute {
         override val requiresProtection: Boolean
             get() = true
@@ -223,6 +230,7 @@ enum class Tab(
                 Route.Dns,
                 is Route.SplitTunnelGlobal,
                 Route.ProxySettings,
+                Route.ProxyProfiles,
                 Route.LockdownSettings,
                 Route.Appearance,
                 Route.Language,

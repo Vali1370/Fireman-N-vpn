@@ -538,7 +538,7 @@
     <string name="socks5_proxy_protected_template">socks5 proxy: %1$s (password protected)</string>
     <string name="http_proxy_template">http proxy: %1$s</string>
     <string name="http_proxy_protected_template">http proxy: %1$s (password protected)</string>
-    <string name="peer_template">peer: %1$s</string>
+    <string name="peer_template">peer: %1$s</string>\n    <string name="transfer_rate_template">speed: ↓ %1$s/s  ↑ %2$s/s</string>
     <string name="handshake_template">handshake: %1$s</string>
 
     <!-- Notification formatting -->
@@ -903,4 +903,25 @@
     <string name="widget_connect">Connect</string>
     <string name="widget_disconnect">Disconnect</string>
     <string name="widget_description">Connect and disconnect tunnels from your home screen</string>
+    <string name="proxy_profiles">Remote proxy servers</string>
+    <string name="proxy_profiles_description">Import and manage VLESS, VMess, Shadowsocks, Trojan, Hysteria2, TUIC, SOCKS5 and HTTP(S) profiles.</string>
+    <string name="proxy_share_link">Proxy share link</string>
+    <string name="proxy_share_link_hint">Paste a vless://, vmess:// or other supported link</string>
+    <string name="paste_proxy_clipboard">Paste clipboard</string>
+    <string name="import_proxy_file">Import file</string>
+    <string name="scan_proxy_qr">Scan QR code</string>
+    <string name="proxy_qr_empty">The QR code does not contain readable text</string>
+    <string name="proxy_qr_loaded">Proxy link loaded from QR code</string>
+    <string name="proxy_qr_invalid">The QR code does not contain a supported proxy link</string>
+    <string name="proxy_qr_scan_failed">Could not scan this QR code</string>
+    <string name="proxy_qr_camera_permission">Camera permission is required to scan a QR code</string>
+    <string name="proxy_clipboard_empty">Clipboard is empty</string>
+    <string name="proxy_clipboard_loaded">Proxy link loaded from clipboard</string>
+    <string name="proxy_file_loaded">Proxy link loaded from file</string>
+    <string name="proxy_file_import_failed">Could not import this file</string>
+    <string name="add_proxy_profile">Add server</string>
+    <string name="saved_proxy_profiles">Saved servers</string>
+    <string name="no_proxy_profiles">No proxy servers have been added yet.</string>
+    <string name="delete_proxy_profile">Delete server profile</string>
+    <string name="proxy_profiles_security_note">Share links are stored encrypted on this device. Saving a profile does not connect to it yet; protocol engine integration is still in development.</string>
 </resources>

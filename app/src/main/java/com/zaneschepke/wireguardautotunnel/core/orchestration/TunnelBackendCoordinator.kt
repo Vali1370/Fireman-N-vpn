@@ -1,6 +1,7 @@
 package com.zaneschepke.wireguardautotunnel.core.orchestration
 
 import com.zaneschepke.wireguardautotunnel.core.tunnel.TunnelProvider
+import com.zaneschepke.wireguardautotunnel.domain.enums.TunnelActionSource
 import com.zaneschepke.wireguardautotunnel.domain.enums.TunnelMode
 import com.zaneschepke.wireguardautotunnel.domain.repository.GeneralSettingRepository
 import com.zaneschepke.wireguardautotunnel.domain.repository.LockdownSettingsRepository
@@ -26,10 +27,11 @@ class TunnelBackendCoordinator(
         // Holds the tunnel lock so a lockdown save or tunnel start can't rebuild the kill switch
         // in between, and is not cancellable so a half finished switch can't be left behind
         return withContext(NonCancellable) {
-            tunnelCoordinator.exclusively {
+            tunnelCoordinator.exclusively { exclusive ->
                 runCatching {
-                    // The kill switch stays up through the switch
-                    tunnelProvider.stopActiveTunnels().getOrThrow()
+                    // Use the coordinator so stop events and persisted active IDs stay consistent.
+                    // The kill switch stays up through the switch.
+                    exclusive.stopAll(TunnelActionSource.USER).getOrThrow()
                     settingsRepository.updateAppMode(newMode)
                 }
             }

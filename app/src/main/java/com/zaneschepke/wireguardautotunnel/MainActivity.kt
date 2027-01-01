@@ -144,6 +144,7 @@ import com.zaneschepke.wireguardautotunnel.ui.screens.settings.integrations.Andr
 import com.zaneschepke.wireguardautotunnel.ui.screens.settings.lockdown.LockdownSettingsScreen
 import com.zaneschepke.wireguardautotunnel.ui.screens.settings.logs.LogsScreen
 import com.zaneschepke.wireguardautotunnel.ui.screens.settings.monitoring.MonitoringScreen
+import com.zaneschepke.wireguardautotunnel.ui.screens.settings.proxy.ProxyProfilesScreen
 import com.zaneschepke.wireguardautotunnel.ui.screens.settings.proxy.ProxySettingsScreen
 import com.zaneschepke.wireguardautotunnel.ui.screens.settings.security.SecurityScreen
 import com.zaneschepke.wireguardautotunnel.ui.screens.support.SupportScreen
@@ -861,6 +862,9 @@ class MainActivity : AppCompatActivity() {
                                                     }
                                                     entry<Route.ProxySettings> {
                                                         ProxySettingsScreen()
+                                                    }
+                                                    entry<Route.ProxyProfiles> {
+                                                        ProxyProfilesScreen()
                                                     }
                                                     entry<Route.Appearance> { AppearanceScreen() }
                                                     entry<Route.Language> { LanguageScreen() }
