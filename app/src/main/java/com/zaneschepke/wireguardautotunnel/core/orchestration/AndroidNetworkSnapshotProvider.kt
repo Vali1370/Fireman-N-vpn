@@ -74,8 +74,8 @@ internal class AndroidNetworkSnapshotProvider(context: Context) {
         val interfaceFlags = osInterface?.let { networkInterface ->
             try {
                 var flags = 0
-                if (capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
-                    flags = flags or OsConstants.IFF_UP or OsConstants.IFF_RUNNING
+                if (networkInterface.isUp) {
+                    flags = flags or OsConstants.IFF_UP
                 }
                 if (networkInterface.isLoopback) {
                     flags = flags or OsConstants.IFF_LOOPBACK
